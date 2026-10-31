@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Octave Sampling & Production Portal</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- SheetJS for Excel/CSV parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen pb-12">
+
+    <!-- TOP BAR -->
+    <header id="topBar" class="bg-slate-900 text-white shadow-md py-3 px-4 sm:px-6 hidden sticky top-0 z-50 flex flex-col sm:flex-row justify-between items-center gap-3">
+        <div class="flex items-center gap-2">
+            <i class="fa-solid fa-shield-halved text-blue-400"></i>
+            <span class="text-xs sm:text-sm font-bold">Logged in as: <span id="currentUserName" class="text-blue-300"></span> (<span id="currentUserRole" class="uppercase text-emerald-400 font-semibold"></span>)</span>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap justify-center">
+            <button id="adminTabBtn" onclick="showAdminPortal()" class="hidden bg-blue-600 hover:bg-blue-700 text-xs font-bold px-3 py-1.5 rounded-lg transition">
+                <i class="fa-solid fa-gears mr-1"></i> Admin Portal
+            </button>
+            <button id="formTabBtn" onclick="showEntryForm()" class="hidden bg-slate-700 hover:bg-slate-600 text-xs font-bold px-3 py-1.5 rounded-lg transition">
+                <i class="fa-solid fa-shirt mr-1"></i> Entry Form
+            </button>
+            <button id="cardsTabBtn" onclick="showCardsView()" class="bg-purple-600 hover:bg-purple-700 text-xs font-bold px-3 py-1.5 rounded-lg transition">
+                <i class="fa-solid fa-id-card mr-1"></i> Sampling Cards
+            </button>
+            <button onclick="logout()" class="bg-red-600 hover:bg-red-700 text-xs font-bold px-3 py-1.5 rounded-lg transition">
+                <i class="fa-solid fa-right-from-bracket mr-1"></i> Logout
+            </button>
+        </div>
+    </header>
+
+    <!-- LOGIN SCREEN -->
+    <div id="loginScreen" class="flex items-center justify-center min-h-screen px-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 p-6 sm:p-8 w-full max-w-md">
+            <div class="text-center mb-6">
+                <div class="bg-blue-600 text-white w-12 h-12 rounded-xl flex items-center justify-center mx-auto mb-3 shadow-md">
+                    <i class="fa-solid fa-shirt text-xl"></i>
+                </div>
+                <h1 class="text-xl font-bold text-slate-900">Octave Portal Login</h1>
+                <p class="text-xs text-slate-500 mt-1">Enter credentials to access system</p>
+            </div>
+
+            <form onsubmit="event.preventDefault(); handleLogin();" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Username</label>
+                    <input type="text" id="loginUser" required placeholder="e.g. admin or VIEW" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Password</label>
+                    <input type="password" id="loginPass" required placeholder="••••••••" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm shadow-md transition">
+                    Login
+                </button>
+            </form>
+            <div class="mt-4 text-center text-xs text-slate-400">
+                Default: <b>admin</b> / <b>admin123</b> OR <b>VIEW</b> / <b>123</b>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP CONTAINER -->
+    <div id="appContainer" class="hidden max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
+
+        <!-- 1. PRODUCTION ENTRY FORM SCREEN -->
+        <div id="entryFormView" class="space-y-6">
+            <form id="entryForm" onsubmit="event.preventDefault(); saveAndCreateCard();" class="space-y-6">
+
+                <!-- Basic Header Details -->
+                <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+                    <h2 class="text-sm sm:text-base font-bold text-slate-900 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-file-lines text-blue-600"></i> 1. Basic Article & Style Details & Photo
+                    </h2>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 sm:gap-4 items-center">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Article / Style Name *</label>
+                            <input type="text" id="articleName" required placeholder="e.g. OG-702" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Brand</label>
+                            <input type="text" id="brandName" value="METTLE" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Section *</label>
+                            <select id="section" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                                <option value="">Select Section</option>
+                                <option value="MEN">MEN</option>
+                                <option value="WOMEN">WOMEN</option>
+                                <option value="JUNIOR GIRLS">JUNIOR GIRLS</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Sub Section *</label>
+                            <select id="subSection" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                                <option value="">Select Sub Section</option>
+                                <option value="TOPWEAR">TOPWEAR</option>
+                                <option value="SWEAT SHIRT">SWEAT SHIRT</option>
+                                <option value="BOTTOMWEAR">BOTTOMWEAR</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Category *</label>
+                            <select id="category" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                                <option value="">Select Category</option>
+                                <option value="ROUND NECK">ROUND NECK</option>
+                                <option value="SHIRT">SHIRT</option>
+                                <option value="DENIM">DENIM</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Article Photo (Camera/PC)</label>
+                            <input type="file" id="articlePhoto" accept="image/*" capture="environment" class="w-full text-xs file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 border border-slate-300 rounded-lg p-1">
+                        </div>
+                    </div>
+                    <!-- Preview -->
+                    <div id="photoPreviewContainer" class="mt-3 hidden flex items-center gap-3">
+                        <span class="text-xs font-semibold text-slate-500">Preview:</span>
+                        <img id="photoPreview" src="" alt="Preview" class="w-16 h-16 object-cover rounded-lg border border-slate-300 shadow-sm">
+                        <button type="button" onclick="removePhoto()" class="text-red-500 text-xs font-bold"><i class="fa-solid fa-trash"></i> Remove</button>
+                    </div>
+                </section>
+
+                <!-- Color Multi-Entries -->
+                <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+                    <div class="flex justify-between items-center mb-4 pb-2 border-b border-slate-100">
+                        <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-palette text-amber-600"></i> 2. Color Details
+                        </h2>
+                        <button type="button" onclick="addColorRow()" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs px-3 py-2 rounded-lg"><i class="fa-solid fa-plus"></i> Add Color</button>
+                    </div>
+                    <div id="colorRowsContainer" class="space-y-3"></div>
+                </section>
+
+                <!-- Fabric Multi-Entries -->
+                <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+                    <div class="flex justify-between items-center mb-4 pb-2 border-b border-slate-100">
+                        <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-layer-group text-emerald-600"></i> 3. Fabric Details
+                        </h2>
+                        <button type="button" onclick="addFabricRow()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-3 py-2 rounded-lg"><i class="fa-solid fa-plus"></i> Add Fabric</button>
+                    </div>
+                    <div id="fabricRowsContainer" class="space-y-3"></div>
+                </section>
+
+                <!-- Process Multi-Entries -->
+                <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+                    <div class="flex justify-between items-center mb-4 pb-2 border-b border-slate-100">
+                        <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-gears text-blue-600"></i> 4. Process Details
+                        </h2>
+                        <button type="button" onclick="addProcessRow()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-3 py-2 rounded-lg"><i class="fa-solid fa-plus"></i> Add Process</button>
+                    </div>
+                    <div id="processRowsContainer" class="space-y-3"></div>
+                </section>
+
+                <!-- Trims Multi-Entries -->
+                <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+                    <div class="flex justify-between items-center mb-4 pb-2 border-b border-slate-100">
+                        <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-puzzle-piece text-purple-600"></i> 5. Accessory / Trim Details
+                        </h2>
+                        <button type="button" onclick="addTrimRow()" class="bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs px-3 py-2 rounded-lg"><i class="fa-solid fa-plus"></i> Add Trim</button>
+                    </div>
+                    <div id="trimRowsContainer" class="space-y-3"></div>
+                </section>
+
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="resetForm()" class="bg-red-50 text-red-600 border border-red-200 font-semibold px-6 py-3 rounded-xl text-sm">Reset</button>
+                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-8 py-3 rounded-xl text-sm shadow-md flex items-center gap-2">
+                        <i class="fa-solid fa-floppy-disk"></i> Save & Generate Sampling Card
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- 2. SAMPLING CARDS & SEARCH VIEW -->
+        <div id="cardsView" class="hidden space-y-6">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-6">
+                <div class="flex flex-col sm:flex-row justify-between items-center gap-4 mb-6 pb-4 border-b border-slate-200">
+                    <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-id-card text-purple-600"></i> Sample Catalog Reports & Cards
+                    </h2>
+                    <div class="flex items-center gap-2 w-full sm:w-auto">
+                        <input type="text" id="searchStyleInput" oninput="filterCards()" placeholder="Search by Style / Article Name..." class="border border-slate-300 rounded-lg px-3 py-2 text-sm w-full sm:w-72 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        <button onclick="showEntryForm()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg whitespace-nowrap"><i class="fa-solid fa-plus mr-1"></i> New Entry</button>
+                    </div>
+                </div>
+
+                <!-- Cards Container -->
+                <div id="samplingCardsContainer" class="space-y-8"></div>
+            </div>
+        </div>
+
+        <!-- 3. ADMIN PORTAL SCREEN -->
+        <div id="adminPortalView" class="hidden space-y-6">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-6">
+                <h2 class="text-base sm:text-lg font-bold text-slate-900 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
+                    <i class="fa-solid fa-users-gear text-blue-600"></i> User Management (Create View Users)
+                </h2>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+                    <input type="text" id="newUsername" placeholder="Username (e.g. VIEW)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                    <input type="password" id="newPassword" placeholder="Password (e.g. 123)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                    <button onclick="createNewUser()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-lg text-sm transition">Create User</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm border-collapse min-w-[300px]">
+                        <thead>
+                            <tr class="bg-slate-100 border-b border-slate-200">
+                                <th class="p-3">Username</th>
+                                <th class="p-3">Password</th>
+                                <th class="p-3">Role</th>
+                                <th class="p-3 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="usersTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Master Management & Bulk Excel Upload -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-6">
+                <h2 class="text-base sm:text-lg font-bold text-slate-900 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
+                    <i class="fa-solid fa-database text-purple-600"></i> Masters Management & Bulk Excel Upload
+                </h2>
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-4 items-end bg-slate-50 p-3 sm:p-4 rounded-xl border border-slate-200">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Select Category</label>
+                        <select id="masterCategory" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                            <option value="colors">Colors Master</option>
+                            <option value="fabrics">Fabrics Master</option>
+                            <option value="fabricNames">Fabric Names Master</option>
+                            <option value="vendors">Vendors Master</option>
+                            <option value="processes">Processes Master</option>
+                            <option value="processNames">Process Names Master</option>
+                            <option value="trims">Trims Master</option>
+                            <option value="trimNames">Trim Names Master</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Add Single Item</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="masterItemValue" placeholder="New Item" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                            <button onclick="addMasterItem()" class="bg-purple-600 hover:bg-purple-700 text-white font-bold px-4 py-2 rounded-lg text-sm">Add</button>
+                        </div>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Bulk Excel / CSV Upload (Column A)</label>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="file" id="bulkFile" accept=".csv, .xlsx, .xls" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs bg-white">
+                            <button onclick="uploadBulkExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-lg text-sm whitespace-nowrap"><i class="fa-solid fa-file-excel mr-1"></i> Upload</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4" id="mastersDisplayContainer"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+                // Initialize Default Users (including VIEW / 123)
+                if (!localStorage.getItem("octave_users")) {
+                    localStorage.setItem("octave_users", JSON.stringify([
+                        { user: "admin", pass: "admin123", role: "ADMIN" },
+                        { user: "VIEW", pass: "123", role: "USER" },
+                        { user: "rahul", pass: "12345", role: "USER" }
+                    ]));
+                }
+
+                if (!localStorage.getItem("octave_masters")) {
+                    localStorage.setItem("octave_masters", JSON.stringify({
+                        colors: ["WHITE", "BLACK", "NAVY BLUE", "BARELY PINK", "MELANGE GREY", "RED"],
+                        fabrics: ["MAIN FABRIC", "SECOND FABRIC", "RIB", "COLLAR CUFF"],
+                        fabricNames: ["SINGLE JERSEY", "PIQUE", "THREE THREAD FLEECE", "FRENCH TERRY"],
+                        vendors: ["INHOUSE", "VENDOR A", "VENDOR B", "RELIANCE VENDOR"],
+                        processes: ["EMBROIDERY", "PRINTING", "WASHING", "DYEING"],
+                        processNames: ["CHEST PRINT", "BACK PRINT", "Light gold foil"],
+                        trims: ["MAIN LABEL", "MAIN LABEL C FOLD", "WASH CARE", "ZIPPER"],
+                        trimNames: ["satin label", "Folding Label", "YKK ZIPPER"]
+                    }));
+                }
+
+                if (!localStorage.getItem("octave_cards")) {
+                    localStorage.setItem("octave_cards", JSON.stringify([]));
+                }
+
+                let currentUser = null;
+                let uploadedPhotoData = "";
+
+                document.getElementById("articlePhoto").addEventListener("change", function(e) {
+                    let file = e.target.files[0];
+                    if (file) {
+                        let reader = new FileReader();
+                        reader.onload = function(event) {
+                            uploadedPhotoData = event.target.result;
+                            document.getElementById("photoPreview").src = uploadedPhotoData;
+                            document.getElementById("photoPreviewContainer").classList.remove("hidden");
+                        };
+                        reader.readAsDataURL(file);
+                    }
+                });
+
+                function removePhoto() {
+                    document.getElementById("articlePhoto").value = "";
+                    uploadedPhotoData = "";
+                    document.getElementById("photoPreviewContainer").classList.add("hidden");
+                }
+
+                function handleLogin() {
+                    let u = document.getElementById("loginUser").value.trim();
+                    let p = document.getElementById("loginPass").value.trim();
+                    let users = JSON.parse(localStorage.getItem("octave_users"));
+
+                    let found = users.find(x => x.user.toLowerCase() === u.toLowerCase() && x.pass === p);
+                    if (found) {
+                        currentUser = found;
+                        document.getElementById("loginScreen").classList.add("hidden");
+                        document.getElementById("topBar").classList.remove("hidden");
+                        document.getElementById("appContainer").classList.remove("hidden");
+
+                        document.getElementById("currentUserName").innerText = found.user;
+                        document.getElementById("currentUserRole").innerText = found.role;
+
+                        if (found.role === "ADMIN") {
+                            document.getElementById("adminTabBtn").classList.remove("hidden");
+                        } else {
+                            document.getElementById("adminTabBtn").classList.add("hidden");
+                        }
+                        showCardsView();
+                    } else {
+                        alert("Invalid Username or Password! (Try VIEW / 123)");
+                    }
+                }
+
+                function logout() {
+                    currentUser = null;
+                    document.getElementById("loginUser").value = "";
+                    document.getElementById("loginPass").value = "";
+                    document.getElementById("loginScreen").classList.remove("hidden");
+                    document.getElementById("topBar").classList.add("hidden");
+                    document.getElementById("appContainer").classList.add("hidden");
+                }
+
+                function showEntryForm() {
+                    document.getElementById("entryFormView").classList.remove("hidden");
+                    document.getElementById("cardsView").classList.add("hidden");
+                    document.getElementById("adminPortalView").classList.add("hidden");
+                    document.getElementById("formTabBtn").classList.add("hidden");
+                    document.getElementById("cardsTabBtn").classList.remove("hidden");
+                    if(currentUser && currentUser.role === "ADMIN") document.getElementById("adminTabBtn").classList.remove("hidden");
+                    loadMastersToDropdowns();
+                }
+
+                function showCardsView() {
+                    document.getElementById("entryFormView").classList.add("hidden");
+                    document.getElementById("cardsView").classList.remove("hidden");
+                    document.getElementById("adminPortalView").classList.add("hidden");
+                    document.getElementById("formTabBtn").classList.remove("hidden");
+                    document.getElementById("cardsTabBtn").classList.add("hidden");
+                    renderSamplingCards();
+                }
+
+                function showAdminPortal() {
+                    document.getElementById("entryFormView").classList.add("hidden");
+                    document.getElementById("cardsView").classList.add("hidden");
+                    document.getElementById("adminPortalView").classList.remove("hidden");
+                    document.getElementById("adminTabBtn").classList.add("hidden");
+                    document.getElementById("formTabBtn").classList.remove("hidden");
+                    document.getElementById("cardsTabBtn").classList.remove("hidden");
+                    renderUsersTable();
+                    renderMastersList();
+                }
+
+                function createNewUser() {
+                    let u = document.getElementById("newUsername").value.trim();
+                    let p = document.getElementById("newPassword").value.trim();
+                    if(!u || !p) { alert("Enter username and password"); return; }
+
+                    let users = JSON.parse(localStorage.getItem("octave_users"));
+                    if(users.some(x => x.user.toLowerCase() === u.toLowerCase())) { alert("User already exists!"); return; }
+
+                    users.push({ user: u, pass: p, role: "USER" });
+                    localStorage.setItem("octave_users", JSON.stringify(users));
+                    document.getElementById("newUsername").value = "";
+                    document.getElementById("newPassword").value = "";
+                    renderUsersTable();
+                    alert("User created successfully!");
+                }
+
+                function deleteUser(username) {
+                    if(username === "admin") { alert("Cannot delete main admin!"); return; }
+                    let users = JSON.parse(localStorage.getItem("octave_users"));
+                    users = users.filter(x => x.user !== username);
+                    localStorage.setItem("octave_users", JSON.stringify(users));
+                    renderUsersTable();
+                }
+
+                function renderUsersTable() {
+                    let users = JSON.parse(localStorage.getItem("octave_users"));
+                    let tbody = document.getElementById("usersTableBody");
+                    tbody.innerHTML = "";
+                    users.forEach(u => {
+                        tbody.innerHTML += `
+                            <tr class="border-b border-slate-100">
+                                <td class="p-3 font-semibold">${u.user}</td>
+                                <td class="p-3">${u.pass}</td>
+                                <td class="p-3"><span class="bg-blue-50 text-blue-600 px-2 py-0.5 rounded text-xs font-bold">${u.role}</span></td>
+                                <td class="p-3 text-right">
+                                    ${u.user !== 'admin' ? `<button onclick="deleteUser('${u.user}')" class="text-red-500 font-bold text-xs"><i class="fa-solid fa-trash"></i> Delete</button>` : '-'}
+                                </td>
+                            </tr>
+                        `;
+                    });
+                }
+
+                function addMasterItem() {
+                    let cat = document.getElementById("masterCategory").value;
+                    let val = document.getElementById("masterItemValue").value.trim().toUpperCase();
+                    if(!val) return;
+                    let masters = JSON.parse(localStorage.getItem("octave_masters"));
+                    if(!masters[cat]) masters[cat] = [];
+                    if(masters[cat].includes(val)) { alert("Already exists!"); return; }
+                    masters[cat].push(val);
+                    localStorage.setItem("octave_masters", JSON.stringify(masters));
+                    document.getElementById("masterItemValue").value = "";
+                    renderMastersList();
+                }
+
+                function uploadBulkExcel() {
+                    let cat = document.getElementById("masterCategory").value;
+                    let fileInput = document.getElementById("bulkFile");
+                    if(fileInput.files.length === 0) { alert("Select Excel/CSV file"); return; }
+                    let reader = new FileReader();
+                    reader.onload = function(e) {
+                        let data = new Uint8Array(e.target.result);
+                        let workbook = XLSX.read(data, {type: 'array'});
+                        let worksheet = workbook.Sheets[workbook.SheetNames[0]];
+                        let json = XLSX.utils.sheet_to_json(worksheet, {header: 1});
+                        let masters = JSON.parse(localStorage.getItem("octave_masters"));
+                        if(!masters[cat]) masters[cat] = [];
+                        json.forEach(row => {
+                            if(row[0]) {
+                                let val = String(row[0]).trim().toUpperCase();
+                                if(val && !masters[cat].includes(val)) masters[cat].push(val);
+                            }
+                        });
+                        localStorage.setItem("octave_masters", JSON.stringify(masters));
+                        fileInput.value = "";
+                        renderMastersList();
+                        alert("Bulk Uploaded Successfully!");
+                    };
+                    reader.readAsArrayBuffer(file.files[0]);
+                }
+
+                function removeMasterItem(cat, item) {
+                    let masters = JSON.parse(localStorage.getItem("octave_masters"));
+                    masters[cat] = masters[cat].filter(x => x !== item);
+                    localStorage.setItem("octave_masters", JSON.stringify(masters));
+                    renderMastersList();
+                }
+
+                function renderMastersList() {
+                    let masters = JSON.parse(localStorage.getItem("octave_masters"));
+                    let container = document.getElementById("mastersDisplayContainer");
+                    container.innerHTML = "";
+                    for(let cat in masters) {
+                        let itemsHtml = (masters[cat] || []).map(i => `
+                            <li class="flex justify-between items-center bg-slate-50 border px-2 py-1 rounded text-xs">
+                                <span>${i}</span>
+                                <button onclick="removeMasterItem('${cat}', '${i}')" class="text-red-500 font-bold">×</button>
+                            </li>
+                        `).join('');
+                        container.innerHTML += `
+                            <div class="border rounded-lg p-3 bg-white shadow-xs">
+                                <h4 class="font-bold text-xs uppercase text-slate-700 mb-2 pb-1 border-b">${cat}</h4>
+                                <ul class="space-y-1 max-h-40 overflow-y-auto">${itemsHtml}</ul>
+                            </div>
+                        `;
+                    }
+                }
+
+                function getMasters() {
+                    let def = { colors: ["WHITE", "BLACK", "BARELY PINK"], fabrics: ["MAIN FABRIC"], fabricNames: ["THREE THREAD FLEECE"], vendors: ["INHOUSE"], processes: ["EMBROIDERY", "PRINTING"], processNames: ["CHEST PRINT"], trims: ["MAIN LABEL"], trimNames: ["satin label"] };
+                    let saved = JSON.parse(localStorage.getItem("octave_masters"));
+                    return saved ? {...def, ...saved} : def;
+                }
+
+                function loadMastersToDropdowns() {
+                    document.getElementById("colorRowsContainer").innerHTML = "";
+                    document.getElementById("fabricRowsContainer").innerHTML = "";
+                    document.getElementById("processRowsContainer").innerHTML = "";
+                    document.getElementById("trimRowsContainer").innerHTML = "";
+                    addColorRow();
+                    addFabricRow();
+                    addProcessRow();
+                    addTrimRow();
+                }
+
+                function addColorRow() {
+                    let m = getMasters();
+                    let container = document.getElementById("colorRowsContainer");
+                    let rowCount = container.children.length + 1;
+                    let div = document.createElement("div");
+                    div.className = "color-row bg-slate-50 border rounded-xl p-3 grid grid-cols-1 sm:grid-cols-3 gap-3 items-center";
+                    div.innerHTML = `
+                        <input type="text" value="Color 0${rowCount}" readonly class="c-no bg-slate-200 border rounded p-1.5 text-xs font-bold text-slate-700">
+                        <select class="c-name bg-white border rounded p-1.5 text-xs">
+                            <option value="">Select Color</option>
+                            ${(m.colors || []).map(c => `<option value="${c}">${c}</option>`).join('')}
+                        </select>
+                        <button type="button" onclick="this.closest('.color-row').remove()" class="text-red-500 text-xs font-bold"><i class="fa-solid fa-trash"></i> Remove</button>
+                    `;
+                    container.appendChild(div);
+                }
+
+                function addFabricRow() {
+                    let m = getMasters();
+                    let container = document.getElementById("fabricRowsContainer");
+                    let div = document.createElement("div");
+                    div.className = "fabric-row bg-slate-50 border rounded-xl p-3 grid grid-cols-1 sm:grid-cols-5 gap-3 items-center";
+                    div.innerHTML = `
+                        <select class="f-type bg-white border rounded p-1.5 text-xs">${(m.fabrics || []).map(f => `<option value="${f}">${f}</option>`).join('')}</select>
+                        <select class="f-name bg-white border rounded p-1.5 text-xs"><option value="">Fabric Name</option>${(m.fabricNames || []).map(fn => `<option value="${fn}">${fn}</option>`).join('')}</select>
+                        <select class="f-supplier bg-white border rounded p-1.5 text-xs"><option value="">Supplier</option>${(m.vendors || []).map(v => `<option value="${v}">${v}</option>`).join('')}</select>
+                        <input type="text" placeholder="Description / GSM" class="f-desc bg-white border rounded p-1.5 text-xs">
+                        <button type="button" onclick="this.closest('.fabric-row').remove()" class="text-red-500 text-xs font-bold"><i class="fa-solid fa-trash"></i> Remove</button>
+                    `;
+                    container.appendChild(div);
+                }
+
+                function addProcessRow() {
+                    let m = getMasters();
+                    let container = document.getElementById("processRowsContainer");
+                    let div = document.createElement("div");
+                    div.className = "process-row bg-slate-50 border rounded-xl p-3 grid grid-cols-1 sm:grid-cols-4 gap-3 items-center";
+                    div.innerHTML = `
+                        <select class="p-name bg-white border rounded p-1.5 text-xs">${(m.processes || []).map(p => `<option value="${p}">${p}</option>`).join('')}</select>
+                        <select class="p-vendor bg-white border rounded p-1.5 text-xs"><option value="">Vendor</option>${(m.vendors || []).map(v => `<option value="${v}">${v}</option>`).join('')}</select>
+                        <input type="text" placeholder="Process Description" class="p-desc bg-white border rounded p-1.5 text-xs">
+                        <button type="button" onclick="this.closest('.process-row').remove()" class="text-red-500 text-xs font-bold"><i class="fa-solid fa-trash"></i> Remove</button>
+                    `;
+                    container.appendChild(div);
+                }
+
+                function addTrimRow() {
+                    let m = getMasters();
+                    let container = document.getElementById("trimRowsContainer");
+                    let div = document.createElement("div");
+                    div.className = "trim-row bg-slate-50 border rounded-xl p-3 grid grid-cols-1 sm:grid-cols-5 gap-3 items-center";
+                    div.innerHTML = `
+                        <select class="t-name bg-white border rounded p-1.5 text-xs">${(m.trims || []).map(t => `<option value="${t}">${t}</option>`).join('')}</select>
+                        <select class="t-color bg-white border rounded p-1.5 text-xs"><option value="">Color</option>${(m.colors || []).map(c => `<option value="${c}">${c}</option>`).join('')}</select>
+                        <input type="text" placeholder="Description" class="t-desc bg-white border rounded p-1.5 text-xs">
+                        <input type="number" placeholder="Rate" class="t-rate bg-white border rounded p-1.5 text-xs">
+                        <button type="button" onclick="this.closest('.trim-row').remove()" class="text-red-500 text-xs font-bold"><i class="fa-solid fa-trash"></i> Remove</button>
+                    `;
+                    container.appendChild(div);
+                }
+
+                // Save Style Data & Generate Card
+                function saveAndCreateCard() {
+                    let articleName = document.getElementById("articleName").value.trim().toUpperCase();
+                    if(!articleName) { alert("Enter Style/Article Name"); return; }
+
+                    let cardData = {
+                        brand: document.getElementById("brandName").value,
+                        articleName: articleName,
+                        section: document.getElementById("section").value,
+                        subSection: document.getElementById("subSection").value,
+                        category: document.getElementById("category").value,
+                        photo: uploadedPhotoData || "https://via.placeholder.com/300?text=No+Photo",
+                        colors: [],
+                        fabrics: [],
+                        processes: [],
+                        trims: [],
+                        designer: currentUser.user
+                    };
+
+                    document.querySelectorAll(".color-row").forEach(r => {
+                        cardData.colors.push({ no: r.querySelector(".c-no").value, color: r.querySelector(".c-name").value });
+                    });
+
+                    document.querySelectorAll(".fabric-row").forEach(r => {
+                        cardData.fabrics.push({ type: r.querySelector(".f-type").value, name: r.querySelector(".f-name").value, supplier: r.querySelector(".f-supplier").value, desc: r.querySelector(".f-desc").value });
+                    });
+
+                    document.querySelectorAll(".process-row").forEach(r => {
+                        cardData.processes.push({ name: r.querySelector(".p-name").value, vendor: r.querySelector(".p-vendor").value, desc: r.querySelector(".p-desc").value });
+                    });
+
+                    document.querySelectorAll(".trim-row").forEach(r => {
+                        cardData.trims.push({ name: r.querySelector(".t-name").value, color: r.querySelector(".t-color").value, desc: r.querySelector(".t-desc").value, rate: r.querySelector(".t-rate").value || "0.00" });
+                    });
+
+                    let cards = JSON.parse(localStorage.getItem("octave_cards"));
+                    // remove existing if same style name exists
+                    cards = cards.filter(c => c.articleName !== articleName);
+                    cards.unshift(cardData);
+                    localStorage.setItem("octave_cards", JSON.stringify(cards));
+
+                    alert(`Sampling Card generated successfully for Style: ${articleName}!`);
+                    showCardsView();
+                }
+
+                function renderSamplingCards(filter = "") {
+                    let cards = JSON.parse(localStorage.getItem("octave_cards"));
+                    let container = document.getElementById("samplingCardsContainer");
+                    container.innerHTML = "";
+
+                    let filtered = cards.filter(c => c.articleName.includes(filter.toUpperCase()));
+
+                    if(filtered.length === 0) {
+                        container.innerHTML = `<div class="text-center py-10 text-slate-400 text-sm">No Sampling Cards found. Please create a new entry!</div>`;
+                        return;
+                    }
+
+                    filtered.forEach(c => {
+                        let colorRows = c.colors.map(col => `<tr><td class="border p-1 text-xs">${col.no}</td><td class="border p-1 text-xs">${col.color}</td></tr>`).join('');
+                        let fabricRows = c.fabrics.map(f => `<tr><td class="border p-1 text-xs">${f.type}</td><td class="border p-1 text-xs">${f.name}</td><td class="border p-1 text-xs">${f.supplier}</td><td class="border p-1 text-xs">${f.desc}</td></tr>`).join('');
+                        let processRows = c.processes.map(p => `<tr><td class="border p-1 text-xs">${p.name}</td><td class="border p-1 text-xs">${p.vendor}</td><td class="border p-1 text-xs">${p.desc}</td></tr>`).join('');
+                        let trimRows = c.trims.map(t => `<tr><td class="border p-1 text-xs">${t.name}</td><td class="border p-1 text-xs">${t.color}</td><td class="border p-1 text-xs">${t.desc}</td><td class="border p-1 text-xs">${t.rate}</td></tr>`).join('');
+
+                        container.innerHTML += `
+                            <div class="bg-white border-2 border-slate-800 p-4 sm:p-6 rounded-xl shadow-lg max-w-4xl mx-auto space-y-4">
+                                <!-- Top Header -->
+                                <div class="flex justify-between items-center border-b-2 border-slate-800 pb-3">
+                                    <div class="border border-slate-800 px-3 py-1 font-bold text-xs">WINTER-2026</div>
+                                    <h2 class="text-xl sm:text-2xl font-extrabold uppercase tracking-wide text-center">Sample Catalog Report</h2>
+                                    <div class="border border-slate-800 px-3 py-1 font-bold text-xs">${c.articleName}</div>
+                                </div>
+
+                                <!-- Info & Photo Grid -->
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 border-b border-slate-800 pb-4">
+                                    <div class="md:col-span-2 space-y-1.5 text-xs sm:text-sm font-semibold">
+                                        <div class="grid grid-cols-2"><span>Brand : ${c.brand}</span><span>Sub-Section : ${c.subSection}</span></div>
+                                        <div class="grid grid-cols-2"><span>Article Name : ${c.articleName}</span><span>Category : ${c.category}</span></div>
+                                        <div>Section : ${c.section}</div>
+                                    </div>
+                                    <div class="flex justify-center md:justify-end">
+                                        <div class="border-2 border-slate-800 p-1 bg-slate-50 w-44 h-48 flex items-center justify-center">
+                                            <img src="${c.photo}" class="w-full h-full object-cover" alt="Article Photo">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Color Detail Table -->
+                                <div>
+                                    <h4 class="font-bold text-xs uppercase text-slate-700 mb-1">Color Detail</h4>
+                                    <table class="w-full border-collapse border border-slate-800 text-left">
+                                        <tr class="bg-slate-100"><th class="border border-slate-800 p-1 text-xs">Color No</th><th class="border border-slate-800 p-1 text-xs">Color</th></tr>
+                                        ${colorRows}
+                                    </table>
+                                </div>
+
+                                <!-- Process Detail Table -->
+                                <div>
+                                    <h4 class="font-bold text-xs uppercase text-slate-700 mb-1">Process Detail</h4>
+                                    <table class="w-full border-collapse border border-slate-800 text-left">
+                                        <tr class="bg-slate-100"><th class="border border-slate-800 p-1 text-xs">Process</th><th class="border border-slate-800 p-1 text-xs">Vendor Name</th><th class="border border-slate-800 p-1 text-xs">Process Description</th></tr>
+                                        ${processRows}
+                                    </table>
+                                </div>
+
+                                <!-- Fabric Detail Table -->
+                                <div>
+                                    <h4 class="font-bold text-xs uppercase text-slate-700 mb-1">Fabric Detail</h4>
+                                    <table class="w-full border-collapse border border-slate-800 text-left">
+                                        <tr class="bg-slate-100"><th class="border border-slate-800 p-1 text-xs">Fabric Type</th><th class="border border-slate-800 p-1 text-xs">Product Name</th><th class="border border-slate-800 p-1 text-xs">Supplier</th><th class="border border-slate-800 p-1 text-xs">Description</th></tr>
+                                        ${fabricRows}
+                                    </table>
+                                </div>
+
+                                <!-- Accessory Detail Table -->
+                                <div>
+                                    <h4 class="font-bold text-xs uppercase text-slate-700 mb-1">Accessory Detail</h4>
+                                    <table class="w-full border-collapse border border-slate-800 text-left">
+                                        <tr class="bg-slate-100"><th class="border border-slate-800 p-1 text-xs">Item Name</th><th class="border border-slate-800 p-1 text-xs">Color</th><th class="border border-slate-800 p-1 text-xs">Description</th><th class="border border-slate-800 p-1 text-xs">Rate</th></tr>
+                                        ${trimRows}
+                                    </table>
+                                </div>
+
+                                <!-- Footer -->
+                                <div class="flex justify-between items-center pt-2 text-xs font-bold border-t border-slate-800">
+                                    <span>Designer : ${c.designer}</span>
+                                    <button onclick="window.print()" class="bg-slate-800 text-white px-4 py-1.5 rounded text-xs"><i class="fa-solid fa-print mr-1"></i> Print / PDF</button>
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+
+                function filterCards() {
+                    let val = document.getElementById("searchStyleInput").value;
+                    renderSamplingCards(val);
+                }
+
+                function resetForm() {
+                    document.getElementById("entryForm").reset();
+                    removePhoto();
+                    loadMastersToDropdowns();
+                }
+    </script>
+</body>
+</html>
