@@ -171,7 +171,7 @@
 
                 <div class="flex justify-end gap-3 pt-2">
                     <button type="button" onclick="resetForm()" class="bg-red-50 text-red-600 border border-red-200 font-semibold px-6 py-3 rounded-xl text-sm">Reset</button>
-                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-8 py-3 rounded-xl text-sm shadow-md flex items-center gap-2">
+                    <button type="submit" id="saveSubmitBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-8 py-3 rounded-xl text-sm shadow-md flex items-center gap-2">
                         <i class="fa-solid fa-floppy-disk"></i> Save & Generate Sampling Card
                     </button>
                 </div>
@@ -263,447 +263,490 @@
     </div>
 
     <script>
-                // Initialize Default Users (including VIEW / 123)
-                if (!localStorage.getItem("octave_users")) {
-                    localStorage.setItem("octave_users", JSON.stringify([
-                        { user: "admin", pass: "admin123", role: "ADMIN" },
-                        { user: "VIEW", pass: "123", role: "USER" },
-                        { user: "rahul", pass: "12345", role: "USER" }
-                    ]));
+        // ==========================================
+        // GOOGLE SHEETS WEB APP URL (YAHAN PASTE KAREIN)
+        // ==========================================
+        const GOOGLE_SHEET_URL = "PASTE_YOUR_WEB_APP_URL_HERE";
+
+        // Initialize Default Users (including VIEW / 123)
+        if (!localStorage.getItem("octave_users")) {
+            localStorage.setItem("octave_users", JSON.stringify([
+                { user: "admin", pass: "admin123", role: "ADMIN" },
+                { user: "VIEW", pass: "123", role: "USER" },
+                { user: "rahul", pass: "12345", role: "USER" }
+            ]));
+        }
+
+        if (!localStorage.getItem("octave_masters")) {
+            localStorage.setItem("octave_masters", JSON.stringify({
+                colors: ["WHITE", "BLACK", "NAVY BLUE", "BARELY PINK", "MELANGE GREY", "RED"],
+                fabrics: ["MAIN FABRIC", "SECOND FABRIC", "RIB", "COLLAR CUFF"],
+                fabricNames: ["SINGLE JERSEY", "PIQUE", "THREE THREAD FLEECE", "FRENCH TERRY"],
+                vendors: ["INHOUSE", "VENDOR A", "VENDOR B", "RELIANCE VENDOR"],
+                processes: ["EMBROIDERY", "PRINTING", "WASHING", "DYEING"],
+                processNames: ["CHEST PRINT", "BACK PRINT", "Light gold foil"],
+                trims: ["MAIN LABEL", "MAIN LABEL C FOLD", "WASH CARE", "ZIPPER"],
+                trimNames: ["satin label", "Folding Label", "YKK ZIPPER"]
+            }));
+        }
+
+        if (!localStorage.getItem("octave_cards")) {
+            localStorage.setItem("octave_cards", JSON.stringify([]));
+        }
+
+        let currentUser = null;
+        let uploadedPhotoData = "";
+
+        document.getElementById("articlePhoto").addEventListener("change", function(e) {
+            let file = e.target.files[0];
+            if (file) {
+                let reader = new FileReader();
+                reader.onload = function(event) {
+                    uploadedPhotoData = event.target.result;
+                    document.getElementById("photoPreview").src = uploadedPhotoData;
+                    document.getElementById("photoPreviewContainer").classList.remove("hidden");
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function removePhoto() {
+            document.getElementById("articlePhoto").value = "";
+            uploadedPhotoData = "";
+            document.getElementById("photoPreviewContainer").classList.add("hidden");
+        }
+
+        function handleLogin() {
+            let u = document.getElementById("loginUser").value.trim();
+            let p = document.getElementById("loginPass").value.trim();
+            let users = JSON.parse(localStorage.getItem("octave_users"));
+
+            let found = users.find(x => x.user.toLowerCase() === u.toLowerCase() && x.pass === p);
+            if (found) {
+                currentUser = found;
+                document.getElementById("loginScreen").classList.add("hidden");
+                document.getElementById("topBar").classList.remove("hidden");
+                document.getElementById("appContainer").classList.remove("hidden");
+
+                document.getElementById("currentUserName").innerText = found.user;
+                document.getElementById("currentUserRole").innerText = found.role;
+
+                if (found.role === "ADMIN") {
+                    document.getElementById("adminTabBtn").classList.remove("hidden");
+                } else {
+                    document.getElementById("adminTabBtn").classList.add("hidden");
                 }
+                showCardsView();
+            } else {
+                alert("Invalid Username or Password! (Try VIEW / 123)");
+            }
+        }
 
-                if (!localStorage.getItem("octave_masters")) {
-                    localStorage.setItem("octave_masters", JSON.stringify({
-                        colors: ["WHITE", "BLACK", "NAVY BLUE", "BARELY PINK", "MELANGE GREY", "RED"],
-                        fabrics: ["MAIN FABRIC", "SECOND FABRIC", "RIB", "COLLAR CUFF"],
-                        fabricNames: ["SINGLE JERSEY", "PIQUE", "THREE THREAD FLEECE", "FRENCH TERRY"],
-                        vendors: ["INHOUSE", "VENDOR A", "VENDOR B", "RELIANCE VENDOR"],
-                        processes: ["EMBROIDERY", "PRINTING", "WASHING", "DYEING"],
-                        processNames: ["CHEST PRINT", "BACK PRINT", "Light gold foil"],
-                        trims: ["MAIN LABEL", "MAIN LABEL C FOLD", "WASH CARE", "ZIPPER"],
-                        trimNames: ["satin label", "Folding Label", "YKK ZIPPER"]
-                    }));
-                }
+        function logout() {
+            currentUser = null;
+            document.getElementById("loginUser").value = "";
+            document.getElementById("loginPass").value = "";
+            document.getElementById("loginScreen").classList.remove("hidden");
+            document.getElementById("topBar").classList.add("hidden");
+            document.getElementById("appContainer").classList.add("hidden");
+        }
 
-                if (!localStorage.getItem("octave_cards")) {
-                    localStorage.setItem("octave_cards", JSON.stringify([]));
-                }
+        function showEntryForm() {
+            document.getElementById("entryFormView").classList.remove("hidden");
+            document.getElementById("cardsView").classList.add("hidden");
+            document.getElementById("adminPortalView").classList.add("hidden");
+            document.getElementById("formTabBtn").classList.add("hidden");
+            document.getElementById("cardsTabBtn").classList.remove("hidden");
+            if(currentUser && currentUser.role === "ADMIN") document.getElementById("adminTabBtn").classList.remove("hidden");
+            loadMastersToDropdowns();
+        }
 
-                let currentUser = null;
-                let uploadedPhotoData = "";
+        function showCardsView() {
+            document.getElementById("entryFormView").classList.add("hidden");
+            document.getElementById("cardsView").classList.remove("hidden");
+            document.getElementById("adminPortalView").classList.add("hidden");
+            document.getElementById("formTabBtn").classList.remove("hidden");
+            document.getElementById("cardsTabBtn").classList.add("hidden");
+            renderSamplingCards();
+        }
 
-                document.getElementById("articlePhoto").addEventListener("change", function(e) {
-                    let file = e.target.files[0];
-                    if (file) {
-                        let reader = new FileReader();
-                        reader.onload = function(event) {
-                            uploadedPhotoData = event.target.result;
-                            document.getElementById("photoPreview").src = uploadedPhotoData;
-                            document.getElementById("photoPreviewContainer").classList.remove("hidden");
-                        };
-                        reader.readAsDataURL(file);
+        function showAdminPortal() {
+            document.getElementById("entryFormView").classList.add("hidden");
+            document.getElementById("cardsView").classList.add("hidden");
+            document.getElementById("adminPortalView").classList.remove("hidden");
+            document.getElementById("adminTabBtn").classList.add("hidden");
+            document.getElementById("formTabBtn").classList.remove("hidden");
+            document.getElementById("cardsTabBtn").classList.remove("hidden");
+            renderUsersTable();
+            renderMastersList();
+        }
+
+        function createNewUser() {
+            let u = document.getElementById("newUsername").value.trim();
+            let p = document.getElementById("newPassword").value.trim();
+            if(!u || !p) { alert("Enter username and password"); return; }
+
+            let users = JSON.parse(localStorage.getItem("octave_users"));
+            if(users.some(x => x.user.toLowerCase() === u.toLowerCase())) { alert("User already exists!"); return; }
+
+            users.push({ user: u, pass: p, role: "USER" });
+            localStorage.setItem("octave_users", JSON.stringify(users));
+            document.getElementById("newUsername").value = "";
+            document.getElementById("newPassword").value = "";
+            renderUsersTable();
+            alert("User created successfully!");
+        }
+
+        function deleteUser(username) {
+            if(username === "admin") { alert("Cannot delete main admin!"); return; }
+            let users = JSON.parse(localStorage.getItem("octave_users"));
+            users = users.filter(x => x.user !== username);
+            localStorage.setItem("octave_users", JSON.stringify(users));
+            renderUsersTable();
+        }
+
+        function renderUsersTable() {
+            let users = JSON.parse(localStorage.getItem("octave_users"));
+            let tbody = document.getElementById("usersTableBody");
+            tbody.innerHTML = "";
+            users.forEach(u => {
+                tbody.innerHTML += `
+                    <tr class="border-b border-slate-100">
+                        <td class="p-3 font-semibold">${u.user}</td>
+                        <td class="p-3">${u.pass}</td>
+                        <td class="p-3"><span class="bg-blue-50 text-blue-600 px-2 py-0.5 rounded text-xs font-bold">${u.role}</span></td>
+                        <td class="p-3 text-right">
+                            ${u.user !== 'admin' ? `<button onclick="deleteUser('${u.user}')" class="text-red-500 font-bold text-xs"><i class="fa-solid fa-trash"></i> Delete</button>` : '-'}
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        function addMasterItem() {
+            let cat = document.getElementById("masterCategory").value;
+            let val = document.getElementById("masterItemValue").value.trim().toUpperCase();
+            if(!val) return;
+            let masters = JSON.parse(localStorage.getItem("octave_masters"));
+            if(!masters[cat]) masters[cat] = [];
+            if(masters[cat].includes(val)) { alert("Already exists!"); return; }
+            masters[cat].push(val);
+            localStorage.setItem("octave_masters", JSON.stringify(masters));
+            document.getElementById("masterItemValue").value = "";
+            renderMastersList();
+        }
+
+        function uploadBulkExcel() {
+            let cat = document.getElementById("masterCategory").value;
+            let fileInput = document.getElementById("bulkFile");
+            if(fileInput.files.length === 0) { alert("Select Excel/CSV file"); return; }
+            let reader = new FileReader();
+            reader.onload = function(e) {
+                let data = new Uint8Array(e.target.result);
+                let workbook = XLSX.read(data, {type: 'array'});
+                let worksheet = workbook.Sheets[workbook.SheetNames[0]];
+                let json = XLSX.utils.sheet_to_json(worksheet, {header: 1});
+                let masters = JSON.parse(localStorage.getItem("octave_masters"));
+                if(!masters[cat]) masters[cat] = [];
+                json.forEach(row => {
+                    if(row[0]) {
+                        let val = String(row[0]).trim().toUpperCase();
+                        if(val && !masters[cat].includes(val)) masters[cat].push(val);
                     }
                 });
+                localStorage.setItem("octave_masters", JSON.stringify(masters));
+                fileInput.value = "";
+                renderMastersList();
+                alert("Bulk Uploaded Successfully!");
+            };
+            // FIXED: fileInput.files[0] instead of file.files[0]
+            reader.readAsArrayBuffer(fileInput.files[0]);
+        }
 
-                function removePhoto() {
-                    document.getElementById("articlePhoto").value = "";
-                    uploadedPhotoData = "";
-                    document.getElementById("photoPreviewContainer").classList.add("hidden");
-                }
+        function removeMasterItem(cat, item) {
+            let masters = JSON.parse(localStorage.getItem("octave_masters"));
+            masters[cat] = masters[cat].filter(x => x !== item);
+            localStorage.setItem("octave_masters", JSON.stringify(masters));
+            renderMastersList();
+        }
 
-                function handleLogin() {
-                    let u = document.getElementById("loginUser").value.trim();
-                    let p = document.getElementById("loginPass").value.trim();
-                    let users = JSON.parse(localStorage.getItem("octave_users"));
+        function renderMastersList() {
+            let masters = JSON.parse(localStorage.getItem("octave_masters"));
+            let container = document.getElementById("mastersDisplayContainer");
+            container.innerHTML = "";
+            for(let cat in masters) {
+                let itemsHtml = (masters[cat] || []).map(i => `
+                    <li class="flex justify-between items-center bg-slate-50 border px-2 py-1 rounded text-xs">
+                        <span>${i}</span>
+                        <button onclick="removeMasterItem('${cat}', '${i}')" class="text-red-500 font-bold">×</button>
+                    </li>
+                `).join('');
+                container.innerHTML += `
+                    <div class="border rounded-lg p-3 bg-white shadow-xs">
+                        <h4 class="font-bold text-xs uppercase text-slate-700 mb-2 pb-1 border-b">${cat}</h4>
+                        <ul class="space-y-1 max-h-40 overflow-y-auto">${itemsHtml}</ul>
+                    </div>
+                `;
+            }
+        }
 
-                    let found = users.find(x => x.user.toLowerCase() === u.toLowerCase() && x.pass === p);
-                    if (found) {
-                        currentUser = found;
-                        document.getElementById("loginScreen").classList.add("hidden");
-                        document.getElementById("topBar").classList.remove("hidden");
-                        document.getElementById("appContainer").classList.remove("hidden");
+        function getMasters() {
+            let def = { colors: ["WHITE", "BLACK", "BARELY PINK"], fabrics: ["MAIN FABRIC"], fabricNames: ["THREE THREAD FLEECE"], vendors: ["INHOUSE"], processes: ["EMBROIDERY", "PRINTING"], processNames: ["CHEST PRINT"], trims: ["MAIN LABEL"], trimNames: ["satin label"] };
+            let saved = JSON.parse(localStorage.getItem("octave_masters"));
+            return saved ? {...def, ...saved} : def;
+        }
 
-                        document.getElementById("currentUserName").innerText = found.user;
-                        document.getElementById("currentUserRole").innerText = found.role;
+        function loadMastersToDropdowns() {
+            document.getElementById("colorRowsContainer").innerHTML = "";
+            document.getElementById("fabricRowsContainer").innerHTML = "";
+            document.getElementById("processRowsContainer").innerHTML = "";
+            document.getElementById("trimRowsContainer").innerHTML = "";
+            addColorRow();
+            addFabricRow();
+            addProcessRow();
+            addTrimRow();
+        }
 
-                        if (found.role === "ADMIN") {
-                            document.getElementById("adminTabBtn").classList.remove("hidden");
-                        } else {
-                            document.getElementById("adminTabBtn").classList.add("hidden");
-                        }
-                        showCardsView();
-                    } else {
-                        alert("Invalid Username or Password! (Try VIEW / 123)");
-                    }
-                }
+        function addColorRow() {
+            let m = getMasters();
+            let container = document.getElementById("colorRowsContainer");
+            let rowCount = container.children.length + 1;
+            let div = document.createElement("div");
+            div.className = "color-row bg-slate-50 border rounded-xl p-3 grid grid-cols-1 sm:grid-cols-3 gap-3 items-center";
+            div.innerHTML = `
+                <input type="text" value="Color 0${rowCount}" readonly class="c-no bg-slate-200 border rounded p-1.5 text-xs font-bold text-slate-700">
+                <select class="c-name bg-white border rounded p-1.5 text-xs">
+                    <option value="">Select Color</option>
+                    ${(m.colors || []).map(c => `<option value="${c}">${c}</option>`).join('')}
+                </select>
+                <button type="button" onclick="this.closest('.color-row').remove()" class="text-red-500 text-xs font-bold"><i class="fa-solid fa-trash"></i> Remove</button>
+            `;
+            container.appendChild(div);
+        }
 
-                function logout() {
-                    currentUser = null;
-                    document.getElementById("loginUser").value = "";
-                    document.getElementById("loginPass").value = "";
-                    document.getElementById("loginScreen").classList.remove("hidden");
-                    document.getElementById("topBar").classList.add("hidden");
-                    document.getElementById("appContainer").classList.add("hidden");
-                }
+        function addFabricRow() {
+            let m = getMasters();
+            let container = document.getElementById("fabricRowsContainer");
+            let div = document.createElement("div");
+            div.className = "fabric-row bg-slate-50 border rounded-xl p-3 grid grid-cols-1 sm:grid-cols-5 gap-3 items-center";
+            div.innerHTML = `
+                <select class="f-type bg-white border rounded p-1.5 text-xs">${(m.fabrics || []).map(f => `<option value="${f}">${f}</option>`).join('')}</select>
+                <select class="f-name bg-white border rounded p-1.5 text-xs"><option value="">Fabric Name</option>${(m.fabricNames || []).map(fn => `<option value="${fn}">${fn}</option>`).join('')}</select>
+                <select class="f-supplier bg-white border rounded p-1.5 text-xs"><option value="">Supplier</option>${(m.vendors || []).map(v => `<option value="${v}">${v}</option>`).join('')}</select>
+                <input type="text" placeholder="Description / GSM" class="f-desc bg-white border rounded p-1.5 text-xs">
+                <button type="button" onclick="this.closest('.fabric-row').remove()" class="text-red-500 text-xs font-bold"><i class="fa-solid fa-trash"></i> Remove</button>
+            `;
+            container.appendChild(div);
+        }
 
-                function showEntryForm() {
-                    document.getElementById("entryFormView").classList.remove("hidden");
-                    document.getElementById("cardsView").classList.add("hidden");
-                    document.getElementById("adminPortalView").classList.add("hidden");
-                    document.getElementById("formTabBtn").classList.add("hidden");
-                    document.getElementById("cardsTabBtn").classList.remove("hidden");
-                    if(currentUser && currentUser.role === "ADMIN") document.getElementById("adminTabBtn").classList.remove("hidden");
-                    loadMastersToDropdowns();
-                }
+        function addProcessRow() {
+            let m = getMasters();
+            let container = document.getElementById("processRowsContainer");
+            let div = document.createElement("div");
+            div.className = "process-row bg-slate-50 border rounded-xl p-3 grid grid-cols-1 sm:grid-cols-4 gap-3 items-center";
+            div.innerHTML = `
+                <select class="p-name bg-white border rounded p-1.5 text-xs">${(m.processes || []).map(p => `<option value="${p}">${p}</option>`).join('')}</select>
+                <select class="p-vendor bg-white border rounded p-1.5 text-xs"><option value="">Vendor</option>${(m.vendors || []).map(v => `<option value="${v}">${v}</option>`).join('')}</select>
+                <input type="text" placeholder="Process Description" class="p-desc bg-white border rounded p-1.5 text-xs">
+                <button type="button" onclick="this.closest('.process-row').remove()" class="text-red-500 text-xs font-bold"><i class="fa-solid fa-trash"></i> Remove</button>
+            `;
+            container.appendChild(div);
+        }
 
-                function showCardsView() {
-                    document.getElementById("entryFormView").classList.add("hidden");
-                    document.getElementById("cardsView").classList.remove("hidden");
-                    document.getElementById("adminPortalView").classList.add("hidden");
-                    document.getElementById("formTabBtn").classList.remove("hidden");
-                    document.getElementById("cardsTabBtn").classList.add("hidden");
-                    renderSamplingCards();
-                }
+        function addTrimRow() {
+            let m = getMasters();
+            let container = document.getElementById("trimRowsContainer");
+            let div = document.createElement("div");
+            div.className = "trim-row bg-slate-50 border rounded-xl p-3 grid grid-cols-1 sm:grid-cols-5 gap-3 items-center";
+            div.innerHTML = `
+                <select class="t-name bg-white border rounded p-1.5 text-xs">${(m.trims || []).map(t => `<option value="${t}">${t}</option>`).join('')}</select>
+                <select class="t-color bg-white border rounded p-1.5 text-xs"><option value="">Color</option>${(m.colors || []).map(c => `<option value="${c}">${c}</option>`).join('')}</select>
+                <input type="text" placeholder="Description" class="t-desc bg-white border rounded p-1.5 text-xs">
+                <input type="number" placeholder="Rate" class="t-rate bg-white border rounded p-1.5 text-xs">
+                <button type="button" onclick="this.closest('.trim-row').remove()" class="text-red-500 text-xs font-bold"><i class="fa-solid fa-trash"></i> Remove</button>
+            `;
+            container.appendChild(div);
+        }
 
-                function showAdminPortal() {
-                    document.getElementById("entryFormView").classList.add("hidden");
-                    document.getElementById("cardsView").classList.add("hidden");
-                    document.getElementById("adminPortalView").classList.remove("hidden");
-                    document.getElementById("adminTabBtn").classList.add("hidden");
-                    document.getElementById("formTabBtn").classList.remove("hidden");
-                    document.getElementById("cardsTabBtn").classList.remove("hidden");
-                    renderUsersTable();
-                    renderMastersList();
-                }
+        // Send Data to Google Sheet Web App
+        async function sendCardToGoogleSheet(cardData) {
+            if (!GOOGLE_SHEET_URL || GOOGLE_SHEET_URL.includes("PASTE_YOUR_WEB_APP_URL_HERE")) {
+                console.warn("Google Sheet URL set nahi hai.");
+                return false;
+            }
+            try {
+                // Photo base64 skip kar rahe hain taaki Google Sheet cell limit exceed na ho
+                const { photo, ...sheetPayload } = cardData;
+                await fetch(GOOGLE_SHEET_URL, {
+                    method: "POST",
+                    mode: "no-cors",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify(sheetPayload)
+                });
+                return true;
+            } catch (err) {
+                console.error("Google Sheet sync error:", err);
+                return false;
+            }
+        }
 
-                function createNewUser() {
-                    let u = document.getElementById("newUsername").value.trim();
-                    let p = document.getElementById("newPassword").value.trim();
-                    if(!u || !p) { alert("Enter username and password"); return; }
+        // Save Style Data & Generate Card
+        async function saveAndCreateCard() {
+            let articleName = document.getElementById("articleName").value.trim().toUpperCase();
+            if(!articleName) { alert("Enter Style/Article Name"); return; }
 
-                    let users = JSON.parse(localStorage.getItem("octave_users"));
-                    if(users.some(x => x.user.toLowerCase() === u.toLowerCase())) { alert("User already exists!"); return; }
+            let btn = document.getElementById("saveSubmitBtn");
+            let originalBtnHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Saving...`;
 
-                    users.push({ user: u, pass: p, role: "USER" });
-                    localStorage.setItem("octave_users", JSON.stringify(users));
-                    document.getElementById("newUsername").value = "";
-                    document.getElementById("newPassword").value = "";
-                    renderUsersTable();
-                    alert("User created successfully!");
-                }
+            let cardData = {
+                brand: document.getElementById("brandName").value,
+                articleName: articleName,
+                section: document.getElementById("section").value,
+                subSection: document.getElementById("subSection").value,
+                category: document.getElementById("category").value,
+                photo: uploadedPhotoData || "https://via.placeholder.com/300?text=No+Photo",
+                colors: [],
+                fabrics: [],
+                processes: [],
+                trims: [],
+                designer: currentUser ? currentUser.user : "UNKNOWN"
+            };
 
-                function deleteUser(username) {
-                    if(username === "admin") { alert("Cannot delete main admin!"); return; }
-                    let users = JSON.parse(localStorage.getItem("octave_users"));
-                    users = users.filter(x => x.user !== username);
-                    localStorage.setItem("octave_users", JSON.stringify(users));
-                    renderUsersTable();
-                }
+            document.querySelectorAll(".color-row").forEach(r => {
+                cardData.colors.push({ no: r.querySelector(".c-no").value, color: r.querySelector(".c-name").value });
+            });
 
-                function renderUsersTable() {
-                    let users = JSON.parse(localStorage.getItem("octave_users"));
-                    let tbody = document.getElementById("usersTableBody");
-                    tbody.innerHTML = "";
-                    users.forEach(u => {
-                        tbody.innerHTML += `
-                            <tr class="border-b border-slate-100">
-                                <td class="p-3 font-semibold">${u.user}</td>
-                                <td class="p-3">${u.pass}</td>
-                                <td class="p-3"><span class="bg-blue-50 text-blue-600 px-2 py-0.5 rounded text-xs font-bold">${u.role}</span></td>
-                                <td class="p-3 text-right">
-                                    ${u.user !== 'admin' ? `<button onclick="deleteUser('${u.user}')" class="text-red-500 font-bold text-xs"><i class="fa-solid fa-trash"></i> Delete</button>` : '-'}
-                                </td>
-                            </tr>
-                        `;
-                    });
-                }
+            document.querySelectorAll(".fabric-row").forEach(r => {
+                cardData.fabrics.push({ type: r.querySelector(".f-type").value, name: r.querySelector(".f-name").value, supplier: r.querySelector(".f-supplier").value, desc: r.querySelector(".f-desc").value });
+            });
 
-                function addMasterItem() {
-                    let cat = document.getElementById("masterCategory").value;
-                    let val = document.getElementById("masterItemValue").value.trim().toUpperCase();
-                    if(!val) return;
-                    let masters = JSON.parse(localStorage.getItem("octave_masters"));
-                    if(!masters[cat]) masters[cat] = [];
-                    if(masters[cat].includes(val)) { alert("Already exists!"); return; }
-                    masters[cat].push(val);
-                    localStorage.setItem("octave_masters", JSON.stringify(masters));
-                    document.getElementById("masterItemValue").value = "";
-                    renderMastersList();
-                }
+            document.querySelectorAll(".process-row").forEach(r => {
+                cardData.processes.push({ name: r.querySelector(".p-name").value, vendor: r.querySelector(".p-vendor").value, desc: r.querySelector(".p-desc").value });
+            });
 
-                function uploadBulkExcel() {
-                    let cat = document.getElementById("masterCategory").value;
-                    let fileInput = document.getElementById("bulkFile");
-                    if(fileInput.files.length === 0) { alert("Select Excel/CSV file"); return; }
-                    let reader = new FileReader();
-                    reader.onload = function(e) {
-                        let data = new Uint8Array(e.target.result);
-                        let workbook = XLSX.read(data, {type: 'array'});
-                        let worksheet = workbook.Sheets[workbook.SheetNames[0]];
-                        let json = XLSX.utils.sheet_to_json(worksheet, {header: 1});
-                        let masters = JSON.parse(localStorage.getItem("octave_masters"));
-                        if(!masters[cat]) masters[cat] = [];
-                        json.forEach(row => {
-                            if(row[0]) {
-                                let val = String(row[0]).trim().toUpperCase();
-                                if(val && !masters[cat].includes(val)) masters[cat].push(val);
-                            }
-                        });
-                        localStorage.setItem("octave_masters", JSON.stringify(masters));
-                        fileInput.value = "";
-                        renderMastersList();
-                        alert("Bulk Uploaded Successfully!");
-                    };
-                    reader.readAsArrayBuffer(file.files[0]);
-                }
+            document.querySelectorAll(".trim-row").forEach(r => {
+                cardData.trims.push({ name: r.querySelector(".t-name").value, color: r.querySelector(".t-color").value, desc: r.querySelector(".t-desc").value, rate: r.querySelector(".t-rate").value || "0.00" });
+            });
 
-                function removeMasterItem(cat, item) {
-                    let masters = JSON.parse(localStorage.getItem("octave_masters"));
-                    masters[cat] = masters[cat].filter(x => x !== item);
-                    localStorage.setItem("octave_masters", JSON.stringify(masters));
-                    renderMastersList();
-                }
+            // 1. Local storage save
+            let cards = JSON.parse(localStorage.getItem("octave_cards"));
+            cards = cards.filter(c => c.articleName !== articleName);
+            cards.unshift(cardData);
+            localStorage.setItem("octave_cards", JSON.stringify(cards));
 
-                function renderMastersList() {
-                    let masters = JSON.parse(localStorage.getItem("octave_masters"));
-                    let container = document.getElementById("mastersDisplayContainer");
-                    container.innerHTML = "";
-                    for(let cat in masters) {
-                        let itemsHtml = (masters[cat] || []).map(i => `
-                            <li class="flex justify-between items-center bg-slate-50 border px-2 py-1 rounded text-xs">
-                                <span>${i}</span>
-                                <button onclick="removeMasterItem('${cat}', '${i}')" class="text-red-500 font-bold">×</button>
-                            </li>
-                        `).join('');
-                        container.innerHTML += `
-                            <div class="border rounded-lg p-3 bg-white shadow-xs">
-                                <h4 class="font-bold text-xs uppercase text-slate-700 mb-2 pb-1 border-b">${cat}</h4>
-                                <ul class="space-y-1 max-h-40 overflow-y-auto">${itemsHtml}</ul>
+            // 2. Google Sheet sync
+            let synced = await sendCardToGoogleSheet(cardData);
+
+            btn.disabled = false;
+            btn.innerHTML = originalBtnHtml;
+
+            if (synced) {
+                alert(`Sampling Card generated & sent to Google Sheet for Style: ${articleName}!`);
+            } else {
+                alert(`Sampling Card saved locally for Style: ${articleName} (Google Sheet URL set nahi hai ya offline hai).`);
+            }
+            showCardsView();
+        }
+
+        function renderSamplingCards(filter = "") {
+            let cards = JSON.parse(localStorage.getItem("octave_cards"));
+            let container = document.getElementById("samplingCardsContainer");
+            container.innerHTML = "";
+
+            let filtered = cards.filter(c => c.articleName.includes(filter.toUpperCase()));
+
+            if(filtered.length === 0) {
+                container.innerHTML = `<div class="text-center py-10 text-slate-400 text-sm">No Sampling Cards found. Please create a new entry!</div>`;
+                return;
+            }
+
+            filtered.forEach(c => {
+                let colorRows = c.colors.map(col => `<tr><td class="border p-1 text-xs">${col.no}</td><td class="border p-1 text-xs">${col.color}</td></tr>`).join('');
+                let fabricRows = c.fabrics.map(f => `<tr><td class="border p-1 text-xs">${f.type}</td><td class="border p-1 text-xs">${f.name}</td><td class="border p-1 text-xs">${f.supplier}</td><td class="border p-1 text-xs">${f.desc}</td></tr>`).join('');
+                let processRows = c.processes.map(p => `<tr><td class="border p-1 text-xs">${p.name}</td><td class="border p-1 text-xs">${p.vendor}</td><td class="border p-1 text-xs">${p.desc}</td></tr>`).join('');
+                let trimRows = c.trims.map(t => `<tr><td class="border p-1 text-xs">${t.name}</td><td class="border p-1 text-xs">${t.color}</td><td class="border p-1 text-xs">${t.desc}</td><td class="border p-1 text-xs">${t.rate}</td></tr>`).join('');
+
+                container.innerHTML += `
+                    <div class="bg-white border-2 border-slate-800 p-4 sm:p-6 rounded-xl shadow-lg max-w-4xl mx-auto space-y-4">
+                        <!-- Top Header -->
+                        <div class="flex justify-between items-center border-b-2 border-slate-800 pb-3">
+                            <div class="border border-slate-800 px-3 py-1 font-bold text-xs">WINTER-2026</div>
+                            <h2 class="text-xl sm:text-2xl font-extrabold uppercase tracking-wide text-center">Sample Catalog Report</h2>
+                            <div class="border border-slate-800 px-3 py-1 font-bold text-xs">${c.articleName}</div>
+                        </div>
+
+                        <!-- Info & Photo Grid -->
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 border-b border-slate-800 pb-4">
+                            <div class="md:col-span-2 space-y-1.5 text-xs sm:text-sm font-semibold">
+                                <div class="grid grid-cols-2"><span>Brand : ${c.brand}</span><span>Sub-Section : ${c.subSection}</span></div>
+                                <div class="grid grid-cols-2"><span>Article Name : ${c.articleName}</span><span>Category : ${c.category}</span></div>
+                                <div>Section : ${c.section}</div>
                             </div>
-                        `;
-                    }
-                }
-
-                function getMasters() {
-                    let def = { colors: ["WHITE", "BLACK", "BARELY PINK"], fabrics: ["MAIN FABRIC"], fabricNames: ["THREE THREAD FLEECE"], vendors: ["INHOUSE"], processes: ["EMBROIDERY", "PRINTING"], processNames: ["CHEST PRINT"], trims: ["MAIN LABEL"], trimNames: ["satin label"] };
-                    let saved = JSON.parse(localStorage.getItem("octave_masters"));
-                    return saved ? {...def, ...saved} : def;
-                }
-
-                function loadMastersToDropdowns() {
-                    document.getElementById("colorRowsContainer").innerHTML = "";
-                    document.getElementById("fabricRowsContainer").innerHTML = "";
-                    document.getElementById("processRowsContainer").innerHTML = "";
-                    document.getElementById("trimRowsContainer").innerHTML = "";
-                    addColorRow();
-                    addFabricRow();
-                    addProcessRow();
-                    addTrimRow();
-                }
-
-                function addColorRow() {
-                    let m = getMasters();
-                    let container = document.getElementById("colorRowsContainer");
-                    let rowCount = container.children.length + 1;
-                    let div = document.createElement("div");
-                    div.className = "color-row bg-slate-50 border rounded-xl p-3 grid grid-cols-1 sm:grid-cols-3 gap-3 items-center";
-                    div.innerHTML = `
-                        <input type="text" value="Color 0${rowCount}" readonly class="c-no bg-slate-200 border rounded p-1.5 text-xs font-bold text-slate-700">
-                        <select class="c-name bg-white border rounded p-1.5 text-xs">
-                            <option value="">Select Color</option>
-                            ${(m.colors || []).map(c => `<option value="${c}">${c}</option>`).join('')}
-                        </select>
-                        <button type="button" onclick="this.closest('.color-row').remove()" class="text-red-500 text-xs font-bold"><i class="fa-solid fa-trash"></i> Remove</button>
-                    `;
-                    container.appendChild(div);
-                }
-
-                function addFabricRow() {
-                    let m = getMasters();
-                    let container = document.getElementById("fabricRowsContainer");
-                    let div = document.createElement("div");
-                    div.className = "fabric-row bg-slate-50 border rounded-xl p-3 grid grid-cols-1 sm:grid-cols-5 gap-3 items-center";
-                    div.innerHTML = `
-                        <select class="f-type bg-white border rounded p-1.5 text-xs">${(m.fabrics || []).map(f => `<option value="${f}">${f}</option>`).join('')}</select>
-                        <select class="f-name bg-white border rounded p-1.5 text-xs"><option value="">Fabric Name</option>${(m.fabricNames || []).map(fn => `<option value="${fn}">${fn}</option>`).join('')}</select>
-                        <select class="f-supplier bg-white border rounded p-1.5 text-xs"><option value="">Supplier</option>${(m.vendors || []).map(v => `<option value="${v}">${v}</option>`).join('')}</select>
-                        <input type="text" placeholder="Description / GSM" class="f-desc bg-white border rounded p-1.5 text-xs">
-                        <button type="button" onclick="this.closest('.fabric-row').remove()" class="text-red-500 text-xs font-bold"><i class="fa-solid fa-trash"></i> Remove</button>
-                    `;
-                    container.appendChild(div);
-                }
-
-                function addProcessRow() {
-                    let m = getMasters();
-                    let container = document.getElementById("processRowsContainer");
-                    let div = document.createElement("div");
-                    div.className = "process-row bg-slate-50 border rounded-xl p-3 grid grid-cols-1 sm:grid-cols-4 gap-3 items-center";
-                    div.innerHTML = `
-                        <select class="p-name bg-white border rounded p-1.5 text-xs">${(m.processes || []).map(p => `<option value="${p}">${p}</option>`).join('')}</select>
-                        <select class="p-vendor bg-white border rounded p-1.5 text-xs"><option value="">Vendor</option>${(m.vendors || []).map(v => `<option value="${v}">${v}</option>`).join('')}</select>
-                        <input type="text" placeholder="Process Description" class="p-desc bg-white border rounded p-1.5 text-xs">
-                        <button type="button" onclick="this.closest('.process-row').remove()" class="text-red-500 text-xs font-bold"><i class="fa-solid fa-trash"></i> Remove</button>
-                    `;
-                    container.appendChild(div);
-                }
-
-                function addTrimRow() {
-                    let m = getMasters();
-                    let container = document.getElementById("trimRowsContainer");
-                    let div = document.createElement("div");
-                    div.className = "trim-row bg-slate-50 border rounded-xl p-3 grid grid-cols-1 sm:grid-cols-5 gap-3 items-center";
-                    div.innerHTML = `
-                        <select class="t-name bg-white border rounded p-1.5 text-xs">${(m.trims || []).map(t => `<option value="${t}">${t}</option>`).join('')}</select>
-                        <select class="t-color bg-white border rounded p-1.5 text-xs"><option value="">Color</option>${(m.colors || []).map(c => `<option value="${c}">${c}</option>`).join('')}</select>
-                        <input type="text" placeholder="Description" class="t-desc bg-white border rounded p-1.5 text-xs">
-                        <input type="number" placeholder="Rate" class="t-rate bg-white border rounded p-1.5 text-xs">
-                        <button type="button" onclick="this.closest('.trim-row').remove()" class="text-red-500 text-xs font-bold"><i class="fa-solid fa-trash"></i> Remove</button>
-                    `;
-                    container.appendChild(div);
-                }
-
-                // Save Style Data & Generate Card
-                function saveAndCreateCard() {
-                    let articleName = document.getElementById("articleName").value.trim().toUpperCase();
-                    if(!articleName) { alert("Enter Style/Article Name"); return; }
-
-                    let cardData = {
-                        brand: document.getElementById("brandName").value,
-                        articleName: articleName,
-                        section: document.getElementById("section").value,
-                        subSection: document.getElementById("subSection").value,
-                        category: document.getElementById("category").value,
-                        photo: uploadedPhotoData || "https://via.placeholder.com/300?text=No+Photo",
-                        colors: [],
-                        fabrics: [],
-                        processes: [],
-                        trims: [],
-                        designer: currentUser.user
-                    };
-
-                    document.querySelectorAll(".color-row").forEach(r => {
-                        cardData.colors.push({ no: r.querySelector(".c-no").value, color: r.querySelector(".c-name").value });
-                    });
-
-                    document.querySelectorAll(".fabric-row").forEach(r => {
-                        cardData.fabrics.push({ type: r.querySelector(".f-type").value, name: r.querySelector(".f-name").value, supplier: r.querySelector(".f-supplier").value, desc: r.querySelector(".f-desc").value });
-                    });
-
-                    document.querySelectorAll(".process-row").forEach(r => {
-                        cardData.processes.push({ name: r.querySelector(".p-name").value, vendor: r.querySelector(".p-vendor").value, desc: r.querySelector(".p-desc").value });
-                    });
-
-                    document.querySelectorAll(".trim-row").forEach(r => {
-                        cardData.trims.push({ name: r.querySelector(".t-name").value, color: r.querySelector(".t-color").value, desc: r.querySelector(".t-desc").value, rate: r.querySelector(".t-rate").value || "0.00" });
-                    });
-
-                    let cards = JSON.parse(localStorage.getItem("octave_cards"));
-                    // remove existing if same style name exists
-                    cards = cards.filter(c => c.articleName !== articleName);
-                    cards.unshift(cardData);
-                    localStorage.setItem("octave_cards", JSON.stringify(cards));
-
-                    alert(`Sampling Card generated successfully for Style: ${articleName}!`);
-                    showCardsView();
-                }
-
-                function renderSamplingCards(filter = "") {
-                    let cards = JSON.parse(localStorage.getItem("octave_cards"));
-                    let container = document.getElementById("samplingCardsContainer");
-                    container.innerHTML = "";
-
-                    let filtered = cards.filter(c => c.articleName.includes(filter.toUpperCase()));
-
-                    if(filtered.length === 0) {
-                        container.innerHTML = `<div class="text-center py-10 text-slate-400 text-sm">No Sampling Cards found. Please create a new entry!</div>`;
-                        return;
-                    }
-
-                    filtered.forEach(c => {
-                        let colorRows = c.colors.map(col => `<tr><td class="border p-1 text-xs">${col.no}</td><td class="border p-1 text-xs">${col.color}</td></tr>`).join('');
-                        let fabricRows = c.fabrics.map(f => `<tr><td class="border p-1 text-xs">${f.type}</td><td class="border p-1 text-xs">${f.name}</td><td class="border p-1 text-xs">${f.supplier}</td><td class="border p-1 text-xs">${f.desc}</td></tr>`).join('');
-                        let processRows = c.processes.map(p => `<tr><td class="border p-1 text-xs">${p.name}</td><td class="border p-1 text-xs">${p.vendor}</td><td class="border p-1 text-xs">${p.desc}</td></tr>`).join('');
-                        let trimRows = c.trims.map(t => `<tr><td class="border p-1 text-xs">${t.name}</td><td class="border p-1 text-xs">${t.color}</td><td class="border p-1 text-xs">${t.desc}</td><td class="border p-1 text-xs">${t.rate}</td></tr>`).join('');
-
-                        container.innerHTML += `
-                            <div class="bg-white border-2 border-slate-800 p-4 sm:p-6 rounded-xl shadow-lg max-w-4xl mx-auto space-y-4">
-                                <!-- Top Header -->
-                                <div class="flex justify-between items-center border-b-2 border-slate-800 pb-3">
-                                    <div class="border border-slate-800 px-3 py-1 font-bold text-xs">WINTER-2026</div>
-                                    <h2 class="text-xl sm:text-2xl font-extrabold uppercase tracking-wide text-center">Sample Catalog Report</h2>
-                                    <div class="border border-slate-800 px-3 py-1 font-bold text-xs">${c.articleName}</div>
-                                </div>
-
-                                <!-- Info & Photo Grid -->
-                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 border-b border-slate-800 pb-4">
-                                    <div class="md:col-span-2 space-y-1.5 text-xs sm:text-sm font-semibold">
-                                        <div class="grid grid-cols-2"><span>Brand : ${c.brand}</span><span>Sub-Section : ${c.subSection}</span></div>
-                                        <div class="grid grid-cols-2"><span>Article Name : ${c.articleName}</span><span>Category : ${c.category}</span></div>
-                                        <div>Section : ${c.section}</div>
-                                    </div>
-                                    <div class="flex justify-center md:justify-end">
-                                        <div class="border-2 border-slate-800 p-1 bg-slate-50 w-44 h-48 flex items-center justify-center">
-                                            <img src="${c.photo}" class="w-full h-full object-cover" alt="Article Photo">
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- Color Detail Table -->
-                                <div>
-                                    <h4 class="font-bold text-xs uppercase text-slate-700 mb-1">Color Detail</h4>
-                                    <table class="w-full border-collapse border border-slate-800 text-left">
-                                        <tr class="bg-slate-100"><th class="border border-slate-800 p-1 text-xs">Color No</th><th class="border border-slate-800 p-1 text-xs">Color</th></tr>
-                                        ${colorRows}
-                                    </table>
-                                </div>
-
-                                <!-- Process Detail Table -->
-                                <div>
-                                    <h4 class="font-bold text-xs uppercase text-slate-700 mb-1">Process Detail</h4>
-                                    <table class="w-full border-collapse border border-slate-800 text-left">
-                                        <tr class="bg-slate-100"><th class="border border-slate-800 p-1 text-xs">Process</th><th class="border border-slate-800 p-1 text-xs">Vendor Name</th><th class="border border-slate-800 p-1 text-xs">Process Description</th></tr>
-                                        ${processRows}
-                                    </table>
-                                </div>
-
-                                <!-- Fabric Detail Table -->
-                                <div>
-                                    <h4 class="font-bold text-xs uppercase text-slate-700 mb-1">Fabric Detail</h4>
-                                    <table class="w-full border-collapse border border-slate-800 text-left">
-                                        <tr class="bg-slate-100"><th class="border border-slate-800 p-1 text-xs">Fabric Type</th><th class="border border-slate-800 p-1 text-xs">Product Name</th><th class="border border-slate-800 p-1 text-xs">Supplier</th><th class="border border-slate-800 p-1 text-xs">Description</th></tr>
-                                        ${fabricRows}
-                                    </table>
-                                </div>
-
-                                <!-- Accessory Detail Table -->
-                                <div>
-                                    <h4 class="font-bold text-xs uppercase text-slate-700 mb-1">Accessory Detail</h4>
-                                    <table class="w-full border-collapse border border-slate-800 text-left">
-                                        <tr class="bg-slate-100"><th class="border border-slate-800 p-1 text-xs">Item Name</th><th class="border border-slate-800 p-1 text-xs">Color</th><th class="border border-slate-800 p-1 text-xs">Description</th><th class="border border-slate-800 p-1 text-xs">Rate</th></tr>
-                                        ${trimRows}
-                                    </table>
-                                </div>
-
-                                <!-- Footer -->
-                                <div class="flex justify-between items-center pt-2 text-xs font-bold border-t border-slate-800">
-                                    <span>Designer : ${c.designer}</span>
-                                    <button onclick="window.print()" class="bg-slate-800 text-white px-4 py-1.5 rounded text-xs"><i class="fa-solid fa-print mr-1"></i> Print / PDF</button>
+                            <div class="flex justify-center md:justify-end">
+                                <div class="border-2 border-slate-800 p-1 bg-slate-50 w-44 h-48 flex items-center justify-center">
+                                    <img src="${c.photo}" class="w-full h-full object-cover" alt="Article Photo">
                                 </div>
                             </div>
-                        `;
-                    });
-                }
+                        </div>
 
-                function filterCards() {
-                    let val = document.getElementById("searchStyleInput").value;
-                    renderSamplingCards(val);
-                }
+                        <!-- Color Detail Table -->
+                        <div>
+                            <h4 class="font-bold text-xs uppercase text-slate-700 mb-1">Color Detail</h4>
+                            <table class="w-full border-collapse border border-slate-800 text-left">
+                                <tr class="bg-slate-100"><th class="border border-slate-800 p-1 text-xs">Color No</th><th class="border border-slate-800 p-1 text-xs">Color</th></tr>
+                                ${colorRows}
+                            </table>
+                        </div>
 
-                function resetForm() {
-                    document.getElementById("entryForm").reset();
-                    removePhoto();
-                    loadMastersToDropdowns();
-                }
+                        <!-- Process Detail Table -->
+                        <div>
+                            <h4 class="font-bold text-xs uppercase text-slate-700 mb-1">Process Detail</h4>
+                            <table class="w-full border-collapse border border-slate-800 text-left">
+                                <tr class="bg-slate-100"><th class="border border-slate-800 p-1 text-xs">Process</th><th class="border border-slate-800 p-1 text-xs">Vendor Name</th><th class="border border-slate-800 p-1 text-xs">Process Description</th></tr>
+                                ${processRows}
+                            </table>
+                        </div>
+
+                        <!-- Fabric Detail Table -->
+                        <div>
+                            <h4 class="font-bold text-xs uppercase text-slate-700 mb-1">Fabric Detail</h4>
+                            <table class="w-full border-collapse border border-slate-800 text-left">
+                                <tr class="bg-slate-100"><th class="border border-slate-800 p-1 text-xs">Fabric Type</th><th class="border border-slate-800 p-1 text-xs">Product Name</th><th class="border border-slate-800 p-1 text-xs">Supplier</th><th class="border border-slate-800 p-1 text-xs">Description</th></tr>
+                                ${fabricRows}
+                            </table>
+                        </div>
+
+                        <!-- Accessory Detail Table -->
+                        <div>
+                            <h4 class="font-bold text-xs uppercase text-slate-700 mb-1">Accessory Detail</h4>
+                            <table class="w-full border-collapse border border-slate-800 text-left">
+                                <tr class="bg-slate-100"><th class="border border-slate-800 p-1 text-xs">Item Name</th><th class="border border-slate-800 p-1 text-xs">Color</th><th class="border border-slate-800 p-1 text-xs">Description</th><th class="border border-slate-800 p-1 text-xs">Rate</th></tr>
+                                ${trimRows}
+                            </table>
+                        </div>
+
+                        <!-- Footer -->
+                        <div class="flex justify-between items-center pt-2 text-xs font-bold border-t border-slate-800">
+                            <span>Designer : ${c.designer}</span>
+                            <button onclick="window.print()" class="bg-slate-800 text-white px-4 py-1.5 rounded text-xs"><i class="fa-solid fa-print mr-1"></i> Print / PDF</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function filterCards() {
+            let val = document.getElementById("searchStyleInput").value;
+            renderSamplingCards(val);
+        }
+
+        function resetForm() {
+            document.getElementById("entryForm").reset();
+            removePhoto();
+            loadMastersToDropdowns();
+        }
     </script>
 </body>
 </html>
