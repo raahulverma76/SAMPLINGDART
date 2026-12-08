@@ -235,7 +235,33 @@
                     </h2>
                     <div class="flex items-center gap-2 w-full sm:w-auto">
                         <input type="text" id="searchStyleInput" oninput="filterCards()" placeholder="Search by Style / Article Name..." class="border border-slate-300 rounded-lg px-3 py-2 text-sm w-full sm:w-72 focus:outline-none focus:ring-2 focus:ring-purple-500">
-                        <button onclick="showEntryForm()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg whitespace-nowrap"><i class="fa-solid fa-plus mr-1"></i> New Entry</button>
+                        <button onclick="openNewEntryForm()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg whitespace-nowrap"><i class="fa-solid fa-plus mr-1"></i> New Entry</button>
+                    </div>
+                </div>
+
+                <!-- Entry List Table (Edit / Delete) -->
+                <div class="no-print mb-8">
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                            <i class="fa-solid fa-table-list text-blue-600"></i> Saved Entries List
+                        </h3>
+                        <span id="entriesCountBadge" class="text-[11px] font-bold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full border border-slate-200">0 Entries</span>
+                    </div>
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-left text-xs border-collapse min-w-[650px]">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[11px]">
+                                    <th class="p-2.5">Style / Article</th>
+                                    <th class="p-2.5">Brand</th>
+                                    <th class="p-2.5">Section</th>
+                                    <th class="p-2.5">Sub-Section</th>
+                                    <th class="p-2.5">Category</th>
+                                    <th class="p-2.5">Designer</th>
+                                    <th class="p-2.5 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="entriesListBody" class="divide-y divide-slate-100 bg-white"></tbody>
+                        </table>
                     </div>
                 </div>
 
@@ -344,6 +370,7 @@
 
         let currentUser = null;
         let uploadedPhotoData = "";
+        let editingArticleName = null;
 
         document.getElementById("articlePhoto").addEventListener("change", function(e) {
             let file = e.target.files[0];
@@ -399,6 +426,14 @@
             document.getElementById("appContainer").classList.add("hidden");
         }
 
+        function openNewEntryForm() {
+            editingArticleName = null;
+            document.getElementById("entryForm").reset();
+            document.getElementById("brandName").value = "METTLE";
+            removePhoto();
+            showEntryForm();
+        }
+
         function showEntryForm() {
             document.getElementById("entryFormView").classList.remove("hidden");
             document.getElementById("cardsView").classList.add("hidden");
@@ -406,7 +441,9 @@
             document.getElementById("formTabBtn").classList.add("hidden");
             document.getElementById("cardsTabBtn").classList.remove("hidden");
             if(currentUser && currentUser.role === "ADMIN") document.getElementById("adminTabBtn").classList.remove("hidden");
-            loadMastersToDropdowns();
+            if (!editingArticleName) {
+                loadMastersToDropdowns();
+            }
         }
 
         function showCardsView() {
@@ -713,11 +750,12 @@
                 cardData.trims.push({ name: r.querySelector(".t-name").value, color: r.querySelector(".t-color").value, desc: r.querySelector(".t-desc").value, rate: r.querySelector(".t-rate").value || "0.00" });
             });
 
-            // 1. Local storage save
+            // 1. Local storage save (remove old edited name if renamed, plus same articleName)
             let cards = JSON.parse(localStorage.getItem("octave_cards"));
-            cards = cards.filter(c => c.articleName !== articleName);
+            cards = cards.filter(c => c.articleName !== articleName && c.articleName !== editingArticleName);
             cards.unshift(cardData);
             localStorage.setItem("octave_cards", JSON.stringify(cards));
+            editingArticleName = null;
 
             // 2. Google Sheet sync
             let synced = await sendCardToGoogleSheet(cardData);
@@ -736,9 +774,41 @@
         function renderSamplingCards(filter = "") {
             let cards = JSON.parse(localStorage.getItem("octave_cards"));
             let container = document.getElementById("samplingCardsContainer");
+            let listBody = document.getElementById("entriesListBody");
+            let badge = document.getElementById("entriesCountBadge");
             container.innerHTML = "";
+            if (listBody) listBody.innerHTML = "";
 
             let filtered = cards.filter(c => c.articleName.includes(filter.toUpperCase()));
+            if (badge) badge.innerText = `${filtered.length} ${filtered.length === 1 ? "Entry" : "Entries"}`;
+
+            if (listBody) {
+                if (filtered.length === 0) {
+                    listBody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-400 text-xs">No saved entries found.</td></tr>`;
+                } else {
+                    filtered.forEach(c => {
+                        let safeArt = encodeURIComponent(c.articleName);
+                        listBody.innerHTML += `
+                            <tr class="hover:bg-slate-50 transition">
+                                <td class="p-2.5 font-bold text-slate-900">${c.articleName}</td>
+                                <td class="p-2.5">${c.brand || "-"}</td>
+                                <td class="p-2.5">${c.section || "-"}</td>
+                                <td class="p-2.5">${c.subSection || "-"}</td>
+                                <td class="p-2.5">${c.category || "-"}</td>
+                                <td class="p-2.5"><span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-semibold">${c.designer || "-"}</span></td>
+                                <td class="p-2.5 text-right whitespace-nowrap">
+                                    <button type="button" onclick="editEntry(decodeURIComponent('${safeArt}'))" class="bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-bold text-xs px-2.5 py-1 rounded-lg mr-1.5 transition">
+                                        <i class="fa-solid fa-pen-to-square mr-1"></i> Edit
+                                    </button>
+                                    <button type="button" onclick="deleteEntry(decodeURIComponent('${safeArt}'))" class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-bold text-xs px-2.5 py-1 rounded-lg transition">
+                                        <i class="fa-solid fa-trash mr-1"></i> Delete
+                                    </button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                }
+            }
 
             if(filtered.length === 0) {
                 container.innerHTML = `<div class="text-center py-10 text-slate-400 text-sm">No Sampling Cards found. Please create a new entry!</div>`;
@@ -820,6 +890,106 @@
             });
         }
 
+        function editEntry(articleName) {
+            let cards = JSON.parse(localStorage.getItem("octave_cards"));
+            let card = cards.find(c => c.articleName === articleName);
+            if (!card) {
+                alert("Entry nahi mili!");
+                return;
+            }
+
+            editingArticleName = card.articleName;
+            showEntryForm();
+
+            document.getElementById("articleName").value = card.articleName || "";
+            document.getElementById("brandName").value = card.brand || "METTLE";
+            document.getElementById("section").value = card.section || "";
+            document.getElementById("subSection").value = card.subSection || "";
+            document.getElementById("category").value = card.category || "";
+
+            if (card.photo && !card.photo.includes("via.placeholder.com")) {
+                uploadedPhotoData = card.photo;
+                document.getElementById("photoPreview").src = uploadedPhotoData;
+                document.getElementById("photoPreviewContainer").classList.remove("hidden");
+            } else {
+                removePhoto();
+            }
+
+            let m = getMasters();
+
+            // Populate Color Rows
+            let colorContainer = document.getElementById("colorRowsContainer");
+            colorContainer.innerHTML = "";
+            if (card.colors && card.colors.length > 0) {
+                card.colors.forEach((col, idx) => {
+                    addColorRow();
+                    let row = colorContainer.lastElementChild;
+                    row.querySelector(".c-no").value = col.no || `Color 0${idx + 1}`;
+                    row.querySelector(".c-name").value = col.color || "";
+                });
+            } else {
+                addColorRow();
+            }
+
+            // Populate Fabric Rows
+            let fabricContainer = document.getElementById("fabricRowsContainer");
+            fabricContainer.innerHTML = "";
+            if (card.fabrics && card.fabrics.length > 0) {
+                card.fabrics.forEach(fab => {
+                    addFabricRow();
+                    let row = fabricContainer.lastElementChild;
+                    row.querySelector(".f-type").value = fab.type || (m.fabrics[0] || "");
+                    row.querySelector(".f-name").value = fab.name || "";
+                    row.querySelector(".f-supplier").value = fab.supplier || "";
+                    row.querySelector(".f-desc").value = fab.desc || "";
+                });
+            } else {
+                addFabricRow();
+            }
+
+            // Populate Process Rows
+            let processContainer = document.getElementById("processRowsContainer");
+            processContainer.innerHTML = "";
+            if (card.processes && card.processes.length > 0) {
+                card.processes.forEach(proc => {
+                    addProcessRow();
+                    let row = processContainer.lastElementChild;
+                    row.querySelector(".p-name").value = proc.name || (m.processes[0] || "");
+                    row.querySelector(".p-vendor").value = proc.vendor || "";
+                    row.querySelector(".p-desc").value = proc.desc || "";
+                });
+            } else {
+                addProcessRow();
+            }
+
+            // Populate Trim Rows
+            let trimContainer = document.getElementById("trimRowsContainer");
+            trimContainer.innerHTML = "";
+            if (card.trims && card.trims.length > 0) {
+                card.trims.forEach(tr => {
+                    addTrimRow();
+                    let row = trimContainer.lastElementChild;
+                    row.querySelector(".t-name").value = tr.name || (m.trims[0] || "");
+                    row.querySelector(".t-color").value = tr.color || "";
+                    row.querySelector(".t-desc").value = tr.desc || "";
+                    row.querySelector(".t-rate").value = tr.rate && tr.rate !== "0.00" ? tr.rate : "";
+                });
+            } else {
+                addTrimRow();
+            }
+
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        function deleteEntry(articleName) {
+            if (!confirm(`Kya aap style "${articleName}" ko delete karna chahte hain?`)) return;
+            let cards = JSON.parse(localStorage.getItem("octave_cards"));
+            cards = cards.filter(c => c.articleName !== articleName);
+            localStorage.setItem("octave_cards", JSON.stringify(cards));
+            let val = document.getElementById("searchStyleInput") ? document.getElementById("searchStyleInput").value : "";
+            renderSamplingCards(val);
+        }
+
         function filterCards() {
             let val = document.getElementById("searchStyleInput").value;
             renderSamplingCards(val);
@@ -833,3 +1003,4 @@
     </script>
 </body>
 </html>
+```[cite: 5]
