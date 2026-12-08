@@ -9,116 +9,36 @@
     <!-- SheetJS for Excel/CSV parsing -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <style>
+        /* ===== A4 PRINT SHEET ===== */
+        #printArea { position: absolute; left: -10000px; top: 0; }
+        .sheet { width: 194mm; height: 279mm; box-sizing: border-box; border: 2px solid #000; padding: 1.2mm; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; overflow: hidden; }
+        .sheet * { box-sizing: border-box; margin: 0; padding: 0; }
+        .sheet-in { height: 100%; border: 1px solid #000; padding: 3mm; display: flex; flex-direction: column; }
+        .s-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #000; padding-bottom: 2.5mm; }
+        .s-head h2 { font-size: 18px; text-transform: uppercase; letter-spacing: .5px; }
+        .s-head div { border: 1px solid #000; padding: 1.5mm 3mm; font-size: 11px; font-weight: bold; }
+        .s-info { display: flex; justify-content: space-between; gap: 4mm; padding: 3mm 0; border-bottom: 1px solid #000; }
+        .s-text { flex: 1; font-size: 12px; font-weight: bold; line-height: 2.2; }
+        .s-text > div:not(:last-child) { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+        /* Photo size hamesha same */
+        .s-photo { flex: none; width: 45mm; height: 52mm; border: 1.5px solid #000; padding: 1mm; }
+        .s-photo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+        .s-body { flex: 1; min-height: 0; overflow: hidden; }
+        .s-fit { display: flow-root; }
+        .s-fit > div { margin-top: 3mm; }
+        .s-fit h4 { font-size: 11px; text-transform: uppercase; margin-bottom: 1mm; }
+        .s-fit table { width: 100%; border-collapse: collapse; }
+        .s-fit th, .s-fit td { border: 1px solid #000; padding: 1.2mm 2mm; font-size: 11px; line-height: 1.25; text-align: left; overflow-wrap: anywhere; }
+        .s-fit th { background: #e8edf3; }
+        .s-foot { display: flex; justify-content: space-between; border-top: 1px solid #000; padding-top: 2.5mm; font-size: 11px; font-weight: bold; }
+
         @media print {
-            @page {
-                size: A4 portrait;
-                margin: 8mm;
-            }
-
-            html, body {
-                background: #ffffff !important;
-                padding: 0 !important;
-                margin: 0 !important;
-                font-size: 11px !important;
-                line-height: 1.25 !important;
-            }
-
-            #topBar,
-            #searchStyleInput,
-            button,
-            .no-print {
-                display: none !important;
-            }
-
-            #appContainer,
-            #cardsView,
-            #cardsView > div,
-            #samplingCardsContainer {
-                padding: 0 !important;
-                margin: 0 !important;
-                border: none !important;
-                box-shadow: none !important;
-                max-width: 100% !important;
-                width: 100% !important;
-            }
-
-            * {
-                box-sizing: border-box !important;
-            }
-
-            .print-card {
-                border: 1.5px solid #0f172a !important;
-                border-radius: 0 !important;
-                box-shadow: none !important;
-                max-width: 100% !important;
-                width: 100% !important;
-                padding: 10px 12px !important;
-                margin: 0 !important;
-                overflow: hidden !important;
-                page-break-after: always;
-                break-inside: avoid;
-            }
-
-            .print-card .grid {
-                display: grid !important;
-                grid-template-columns: 1.75fr 1fr !important;
-                gap: 10px !important;
-                align-items: center !important;
-            }
-
-            .print-card .md\:col-span-2 {
-                grid-column: span 1 / span 1 !important;
-            }
-
-            .print-card .print-photo-box {
-                width: 100% !important;
-                max-width: 165px !important;
-                height: 130px !important;
-                margin-left: auto !important;
-                display: flex !important;
-                align-items: center !important;
-                justify-content: center !important;
-                overflow: hidden !important;
-            }
-
-            .print-card > * + * {
-                margin-top: 7px !important;
-            }
-
-            .print-card h2 {
-                font-size: 17px !important;
-                line-height: 1.15 !important;
-            }
-
-            .print-card h4 {
-                font-size: 10px !important;
-                margin-bottom: 2px !important;
-            }
-
-            .print-card img {
-                max-height: 122px !important;
-                width: auto !important;
-                object-fit: contain !important;
-            }
-
-            .print-card table {
-                width: 100% !important;
-                line-height: 1.2 !important;
-            }
-
-            .print-card table th,
-            .print-card table td {
-                padding: 3px 6px !important;
-                font-size: 10px !important;
-            }
-
-            .print-card tr {
-                break-inside: avoid;
-            }
-
-            .print-card:last-child {
-                page-break-after: auto;
-            }
+            @page { size: A4 portrait; margin: 8mm; }
+            html, body { margin: 0 !important; padding: 0 !important; min-height: 0 !important; background: #fff !important; }
+            body > *:not(#printArea) { display: none !important; }
+            #printArea { position: static; }
+            .sheet { margin: 0 auto; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .sheet + .sheet { break-before: page; }
         }
     </style>
 </head>
@@ -948,7 +868,7 @@
                         <!-- Footer -->
                         <div class="flex justify-between items-center pt-2 text-xs font-bold border-t border-slate-800">
                             <span>Designer : ${c.designer}</span>
-                            <button onclick="window.print()" class="bg-slate-800 text-white px-4 py-1.5 rounded text-xs"><i class="fa-solid fa-print mr-1"></i> Print / PDF</button>
+                            <button onclick="printCard(this)" class="bg-slate-800 text-white px-4 py-1.5 rounded text-xs"><i class="fa-solid fa-print mr-1"></i> Print / PDF</button>
                         </div>
                     </div>
                 `;
@@ -1065,6 +985,56 @@
             removePhoto();
             loadMastersToDropdowns();
         }
+        // ===== A4 SINGLE PAGE PRINT =====
+        let singlePrint = false;
+
+        function buildSheets(cards) {
+            let area = document.getElementById("printArea");
+            if (!area) {
+                area = document.createElement("div");
+                area.id = "printArea";
+                document.body.appendChild(area);
+            }
+            area.innerHTML = "";
+            cards.forEach(card => {
+                const [head, info, ...rest] = Array.from(card.children).map(el => el.cloneNode(true));
+                const foot = rest.pop();
+                const text = info.children[0];
+                const img = info.querySelector("img");
+
+                const sheet = document.createElement("div");
+                sheet.className = "sheet";
+                sheet.innerHTML = `<div class="sheet-in">
+                    <div class="s-head">${head.innerHTML}</div>
+                    <div class="s-info"><div class="s-text">${text.innerHTML}</div><div class="s-photo">${img ? img.outerHTML : ""}</div></div>
+                    <div class="s-body"><div class="s-fit">${rest.map(el => el.outerHTML).join("")}</div></div>
+                    <div class="s-foot"><span>${foot.querySelector("span").innerHTML}</span><span>Signature : ______________</span></div>
+                </div>`;
+                sheet.querySelectorAll(".s-head *, .s-text *, .s-photo *, .s-fit *").forEach(el => el.removeAttribute("class"));
+                area.appendChild(sheet);
+
+                // Data jyada ho to sirf niche ki tables chhoti hongi
+                const body = sheet.querySelector(".s-body");
+                const fit = sheet.querySelector(".s-fit");
+                let zoom = 1;
+                while (fit.getBoundingClientRect().height > body.getBoundingClientRect().height && zoom > 0.2) {
+                    zoom -= 0.02;
+                    fit.style.zoom = zoom;
+                }
+            });
+        }
+
+        function printCard(btn) {
+            singlePrint = true;
+            buildSheets([btn.closest(".print-card")]);
+            window.print();
+        }
+
+        // Ctrl+P se bhi sahi print (har card alag page)
+        window.addEventListener("beforeprint", () => {
+            if (!singlePrint) buildSheets(document.querySelectorAll(".print-card"));
+        });
+        window.addEventListener("afterprint", () => { singlePrint = false; });
     </script>
 </body>
 </html>
