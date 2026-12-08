@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sampling & Production Portal</title>
+    <title>Octave Sampling & Production Portal</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- SheetJS for Excel/CSV parsing -->
@@ -11,7 +11,7 @@
     <style>
         /* ===== A4 PRINT SHEET ===== */
         #printArea { position: absolute; left: -10000px; top: 0; }
-        .sheet { width: 194mm; height: 279mm; box-sizing: border-box; border: 2px solid #000; padding: 1.2mm; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; overflow: hidden; }
+        .sheet { width: 188mm; height: 265mm; box-sizing: border-box; border: 2px solid #000; padding: 1.2mm; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; overflow: hidden; }
         .sheet * { box-sizing: border-box; margin: 0; padding: 0; }
         .sheet-in { height: 100%; border: 1px solid #000; padding: 3mm; display: flex; flex-direction: column; }
         .s-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #000; padding-bottom: 2.5mm; }
@@ -33,11 +33,11 @@
         .s-foot { display: flex; justify-content: space-between; border-top: 1px solid #000; padding-top: 2.5mm; font-size: 11px; font-weight: bold; }
 
         @media print {
-            @page { size: A4 portrait; margin: 8mm; }
+            @page { size: A4 portrait; margin: 10mm; }
             html, body { margin: 0 !important; padding: 0 !important; min-height: 0 !important; background: #fff !important; }
             body > *:not(#printArea) { display: none !important; }
             #printArea { position: static; }
-            .sheet { margin: 0 auto; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .sheet { margin: 4mm auto 0; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .sheet + .sheet { break-before: page; }
         }
     </style>
@@ -73,7 +73,7 @@
                 <div class="bg-blue-600 text-white w-12 h-12 rounded-xl flex items-center justify-center mx-auto mb-3 shadow-md">
                     <i class="fa-solid fa-shirt text-xl"></i>
                 </div>
-                <h1 class="text-xl font-bold text-slate-900">Sampling Portal Login</h1>
+                <h1 class="text-xl font-bold text-slate-900">Octave Portal Login</h1>
                 <p class="text-xs text-slate-500 mt-1">Enter credentials to access system</p>
             </div>
 
