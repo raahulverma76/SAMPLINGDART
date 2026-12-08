@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Octave Sampling & Production Portal</title>
+    <title>Sampling & Production Portal</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- SheetJS for Excel/CSV parsing -->
@@ -73,7 +73,7 @@
                 <div class="bg-blue-600 text-white w-12 h-12 rounded-xl flex items-center justify-center mx-auto mb-3 shadow-md">
                     <i class="fa-solid fa-shirt text-xl"></i>
                 </div>
-                <h1 class="text-xl font-bold text-slate-900">Octave Portal Login</h1>
+                <h1 class="text-xl font-bold text-slate-900">Sampling Portal Login</h1>
                 <p class="text-xs text-slate-500 mt-1">Enter credentials to access system</p>
             </div>
 
@@ -328,16 +328,16 @@
         const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbwodlLtEKo-swJUYHUDiOP1JWCda9_wlxesJJJG8wLy3uAD77_CQOFN_7wOtL-br_e0BQ/exec";
 
         // Initialize Default Users (including VIEW / 123)
-        if (!localStorage.getItem("octave_users")) {
-            localStorage.setItem("octave_users", JSON.stringify([
+        if (!localStorage.getItem("sampling_users")) {
+            localStorage.setItem("sampling_users", JSON.stringify([
                 { user: "admin", pass: "admin123", role: "ADMIN" },
                 { user: "VIEW", pass: "123", role: "USER" },
                 { user: "rahul", pass: "12345", role: "USER" }
             ]));
         }
 
-        if (!localStorage.getItem("octave_masters")) {
-            localStorage.setItem("octave_masters", JSON.stringify({
+        if (!localStorage.getItem("sampling_masters")) {
+            localStorage.setItem("sampling_masters", JSON.stringify({
                 colors: ["WHITE", "BLACK", "NAVY BLUE", "BARELY PINK", "MELANGE GREY", "RED"],
                 fabrics: ["MAIN FABRIC", "SECOND FABRIC", "RIB", "COLLAR CUFF"],
                 fabricNames: ["SINGLE JERSEY", "PIQUE", "THREE THREAD FLEECE", "FRENCH TERRY"],
@@ -349,8 +349,8 @@
             }));
         }
 
-        if (!localStorage.getItem("octave_cards")) {
-            localStorage.setItem("octave_cards", JSON.stringify([]));
+        if (!localStorage.getItem("sampling_cards")) {
+            localStorage.setItem("sampling_cards", JSON.stringify([]));
         }
 
         let currentUser = null;
@@ -379,7 +379,7 @@
         function handleLogin() {
             let u = document.getElementById("loginUser").value.trim();
             let p = document.getElementById("loginPass").value.trim();
-            let users = JSON.parse(localStorage.getItem("octave_users"));
+            let users = JSON.parse(localStorage.getItem("sampling_users"));
 
             let found = users.find(x => x.user.toLowerCase() === u.toLowerCase() && x.pass === p);
             if (found) {
@@ -456,11 +456,11 @@
             let p = document.getElementById("newPassword").value.trim();
             if(!u || !p) { alert("Enter username and password"); return; }
 
-            let users = JSON.parse(localStorage.getItem("octave_users"));
+            let users = JSON.parse(localStorage.getItem("sampling_users"));
             if(users.some(x => x.user.toLowerCase() === u.toLowerCase())) { alert("User already exists!"); return; }
 
             users.push({ user: u, pass: p, role: "USER" });
-            localStorage.setItem("octave_users", JSON.stringify(users));
+            localStorage.setItem("sampling_users", JSON.stringify(users));
             document.getElementById("newUsername").value = "";
             document.getElementById("newPassword").value = "";
             renderUsersTable();
@@ -469,14 +469,14 @@
 
         function deleteUser(username) {
             if(username === "admin") { alert("Cannot delete main admin!"); return; }
-            let users = JSON.parse(localStorage.getItem("octave_users"));
+            let users = JSON.parse(localStorage.getItem("sampling_users"));
             users = users.filter(x => x.user !== username);
-            localStorage.setItem("octave_users", JSON.stringify(users));
+            localStorage.setItem("sampling_users", JSON.stringify(users));
             renderUsersTable();
         }
 
         function renderUsersTable() {
-            let users = JSON.parse(localStorage.getItem("octave_users"));
+            let users = JSON.parse(localStorage.getItem("sampling_users"));
             let tbody = document.getElementById("usersTableBody");
             tbody.innerHTML = "";
             users.forEach(u => {
@@ -497,11 +497,11 @@
             let cat = document.getElementById("masterCategory").value;
             let val = document.getElementById("masterItemValue").value.trim().toUpperCase();
             if(!val) return;
-            let masters = JSON.parse(localStorage.getItem("octave_masters"));
+            let masters = JSON.parse(localStorage.getItem("sampling_masters"));
             if(!masters[cat]) masters[cat] = [];
             if(masters[cat].includes(val)) { alert("Already exists!"); return; }
             masters[cat].push(val);
-            localStorage.setItem("octave_masters", JSON.stringify(masters));
+            localStorage.setItem("sampling_masters", JSON.stringify(masters));
             document.getElementById("masterItemValue").value = "";
             renderMastersList();
         }
@@ -516,7 +516,7 @@
                 let workbook = XLSX.read(data, {type: 'array'});
                 let worksheet = workbook.Sheets[workbook.SheetNames[0]];
                 let json = XLSX.utils.sheet_to_json(worksheet, {header: 1});
-                let masters = JSON.parse(localStorage.getItem("octave_masters"));
+                let masters = JSON.parse(localStorage.getItem("sampling_masters"));
                 if(!masters[cat]) masters[cat] = [];
                 json.forEach(row => {
                     if(row[0]) {
@@ -524,7 +524,7 @@
                         if(val && !masters[cat].includes(val)) masters[cat].push(val);
                     }
                 });
-                localStorage.setItem("octave_masters", JSON.stringify(masters));
+                localStorage.setItem("sampling_masters", JSON.stringify(masters));
                 fileInput.value = "";
                 renderMastersList();
                 alert("Bulk Uploaded Successfully!");
@@ -533,14 +533,14 @@
         }
 
         function removeMasterItem(cat, item) {
-            let masters = JSON.parse(localStorage.getItem("octave_masters"));
+            let masters = JSON.parse(localStorage.getItem("sampling_masters"));
             masters[cat] = masters[cat].filter(x => x !== item);
-            localStorage.setItem("octave_masters", JSON.stringify(masters));
+            localStorage.setItem("sampling_masters", JSON.stringify(masters));
             renderMastersList();
         }
 
         function renderMastersList() {
-            let masters = JSON.parse(localStorage.getItem("octave_masters"));
+            let masters = JSON.parse(localStorage.getItem("sampling_masters"));
             let container = document.getElementById("mastersDisplayContainer");
             container.innerHTML = "";
             for(let cat in masters) {
@@ -561,7 +561,7 @@
 
         function getMasters() {
             let def = { colors: ["WHITE", "BLACK", "BARELY PINK"], fabrics: ["MAIN FABRIC"], fabricNames: ["THREE THREAD FLEECE"], vendors: ["INHOUSE"], processes: ["EMBROIDERY", "PRINTING"], processNames: ["CHEST PRINT"], trims: ["MAIN LABEL"], trimNames: ["satin label"] };
-            let saved = JSON.parse(localStorage.getItem("octave_masters"));
+            let saved = JSON.parse(localStorage.getItem("sampling_masters"));
             return saved ? {...def, ...saved} : def;
         }
 
@@ -736,10 +736,10 @@
             });
 
             // 1. Local storage save (remove old edited name if renamed, plus same articleName)
-            let cards = JSON.parse(localStorage.getItem("octave_cards"));
+            let cards = JSON.parse(localStorage.getItem("sampling_cards"));
             cards = cards.filter(c => c.articleName !== articleName && c.articleName !== editingArticleName);
             cards.unshift(cardData);
-            localStorage.setItem("octave_cards", JSON.stringify(cards));
+            localStorage.setItem("sampling_cards", JSON.stringify(cards));
             editingArticleName = null;
 
             // 2. Google Sheet sync
@@ -757,7 +757,7 @@
         }
 
         function renderSamplingCards(filter = "") {
-            let cards = JSON.parse(localStorage.getItem("octave_cards"));
+            let cards = JSON.parse(localStorage.getItem("sampling_cards"));
             let container = document.getElementById("samplingCardsContainer");
             let listBody = document.getElementById("entriesListBody");
             let badge = document.getElementById("entriesCountBadge");
@@ -876,7 +876,7 @@
         }
 
         function editEntry(articleName) {
-            let cards = JSON.parse(localStorage.getItem("octave_cards"));
+            let cards = JSON.parse(localStorage.getItem("sampling_cards"));
             let card = cards.find(c => c.articleName === articleName);
             if (!card) {
                 alert("Entry nahi mili!");
@@ -968,9 +968,9 @@
 
         function deleteEntry(articleName) {
             if (!confirm(`Kya aap style "${articleName}" ko delete karna chahte hain?`)) return;
-            let cards = JSON.parse(localStorage.getItem("octave_cards"));
+            let cards = JSON.parse(localStorage.getItem("sampling_cards"));
             cards = cards.filter(c => c.articleName !== articleName);
-            localStorage.setItem("octave_cards", JSON.stringify(cards));
+            localStorage.setItem("sampling_cards", JSON.stringify(cards));
             let val = document.getElementById("searchStyleInput") ? document.getElementById("searchStyleInput").value : "";
             renderSamplingCards(val);
         }
