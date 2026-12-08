@@ -266,7 +266,7 @@
         // ==========================================
         // GOOGLE SHEETS WEB APP URL (YAHAN PASTE KAREIN)
         // ==========================================
-        const GOOGLE_SHEET_URL = "PASTE_YOUR_WEB_APP_URL_HERE";
+        const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbwodlLtEKo-swJUYHUDiOP1JWCda9_wlxesJJJG8wLy3uAD77_CQOFN_7wOtL-br_e0BQ/exec";
 
         // Initialize Default Users (including VIEW / 123)
         if (!localStorage.getItem("octave_users")) {
@@ -459,7 +459,6 @@
                 renderMastersList();
                 alert("Bulk Uploaded Successfully!");
             };
-            // FIXED: fileInput.files[0] instead of file.files[0]
             reader.readAsArrayBuffer(fileInput.files[0]);
         }
 
@@ -568,21 +567,57 @@
             container.appendChild(div);
         }
 
-        // Send Data to Google Sheet Web App
+        // Send Data to Google Sheet Web App (with Dynamic Master Columns)
         async function sendCardToGoogleSheet(cardData) {
             if (!GOOGLE_SHEET_URL || GOOGLE_SHEET_URL.includes("PASTE_YOUR_WEB_APP_URL_HERE")) {
                 console.warn("Google Sheet URL set nahi hai.");
                 return false;
             }
+
             try {
-                // Photo base64 skip kar rahe hain taaki Google Sheet cell limit exceed na ho
-                const { photo, ...sheetPayload } = cardData;
+                const masters = getMasters();
+                const record = {
+                    Timestamp: new Date().toLocaleString(),
+                    Article_Name: cardData.articleName || "",
+                    Brand: cardData.brand || "",
+                    Section: cardData.section || "",
+                    Sub_Section: cardData.subSection || "",
+                    Category: cardData.category || "",
+                    Designer: cardData.designer || "",
+                    Colors_Selected: (cardData.colors || []).map(c => `${c.no}: ${c.color}`).join(" | ")
+                };
+
+                // 1. Fabrics dropdown masters ke hisaab se alag-alag columns
+                (masters.fabrics || []).forEach(fabMaster => {
+                    const matched = (cardData.fabrics || []).filter(f => f.type === fabMaster);
+                    record[`Fabric - ${fabMaster}`] = matched
+                        .map(f => [f.name, f.supplier, f.desc].filter(Boolean).join(" / "))
+                        .join(" | ");
+                });
+
+                // 2. Processes dropdown masters ke hisaab se alag-alag columns
+                (masters.processes || []).forEach(procMaster => {
+                    const matched = (cardData.processes || []).filter(p => p.name === procMaster);
+                    record[`Process - ${procMaster}`] = matched
+                        .map(p => [p.vendor, p.desc].filter(Boolean).join(" / "))
+                        .join(" | ");
+                });
+
+                // 3. Trims / Accessories dropdown masters ke hisaab se alag-alag columns
+                (masters.trims || []).forEach(trimMaster => {
+                    const matched = (cardData.trims || []).filter(t => t.name === trimMaster);
+                    record[`Trim - ${trimMaster}`] = matched
+                        .map(t => [t.color, t.desc, t.rate ? `Rate:${t.rate}` : ""].filter(Boolean).join(" / "))
+                        .join(" | ");
+                });
+
                 await fetch(GOOGLE_SHEET_URL, {
                     method: "POST",
                     mode: "no-cors",
                     headers: { "Content-Type": "text/plain;charset=utf-8" },
-                    body: JSON.stringify(sheetPayload)
+                    body: JSON.stringify({ record })
                 });
+
                 return true;
             } catch (err) {
                 console.error("Google Sheet sync error:", err);
