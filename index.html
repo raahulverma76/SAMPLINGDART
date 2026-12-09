@@ -325,7 +325,7 @@
         // ==========================================
         // GOOGLE SHEETS WEB APP URL
         // ==========================================
-        const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbz0M1YfYxCgYyP2zIvtSXahnl66Zm99MChfNXbKBIjDQOtL6j_hMWVV4kJvzDd0axP33Q/exec";
+        const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbyUMMufyyv1xKEnlVfnYuMNKs6VOSCIvEJ71vKNINRcdzwbad74EJrSOOvVKBgNOaHXfg/exec";
 
         // Initialize Default Users (including VIEW / 123)
         if (!localStorage.getItem("sampling_users")) {
@@ -639,7 +639,7 @@
 
         // Send Data to Google Sheet Web App (with Dynamic Master Columns)
         async function sendCardToGoogleSheet(cardData) {
-            if (!GOOGLE_SHEET_URL || GOOGLE_SHEET_URL.includes("https://script.google.com/macros/s/AKfycbz0M1YfYxCgYyP2zIvtSXahnl66Zm99MChfNXbKBIjDQOtL6j_hMWVV4kJvzDd0axP33Q/exec")) {
+            if (!GOOGLE_SHEET_URL || GOOGLE_SHEET_URL.includes("https://script.google.com/macros/s/AKfycbyUMMufyyv1xKEnlVfnYuMNKs6VOSCIvEJ71vKNINRcdzwbad74EJrSOOvVKBgNOaHXfg/exec")) {
                 console.warn("Google Sheet URL set nahi hai.");
                 return false;
             }
