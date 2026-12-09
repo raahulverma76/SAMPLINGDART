@@ -325,7 +325,7 @@
         // ==========================================
         // GOOGLE SHEETS WEB APP URL
         // ==========================================
-        const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbxnYnS5cVqqTfj1RQikepTx9BA1_w-RDYj0_7s-MnVX8iJz0-L2M6fNpqU6PUbkmFjDoA/exec";
+        const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbxdmniC23e4QOBnnWI53Cwn2LuxqcUOeuoo5H6HmM3NnFQA6JFAuEoiVJJjtIIEFBzotw/exec";
 
         // Initialize Default Users (including VIEW / 123)
         if (!localStorage.getItem("sampling_users")) {
@@ -597,12 +597,13 @@
             let m = getMasters();
             let container = document.getElementById("fabricRowsContainer");
             let div = document.createElement("div");
-            div.className = "fabric-row bg-slate-50 border rounded-xl p-3 grid grid-cols-1 sm:grid-cols-5 gap-3 items-center";
+            div.className = "fabric-row bg-slate-50 border rounded-xl p-3 grid grid-cols-1 sm:grid-cols-6 gap-3 items-center";
             div.innerHTML = `
                 <select class="f-type bg-white border rounded p-1.5 text-xs">${(m.fabrics || []).map(f => `<option value="${f}">${f}</option>`).join('')}</select>
                 <select class="f-name bg-white border rounded p-1.5 text-xs"><option value="">Fabric Name</option>${(m.fabricNames || []).map(fn => `<option value="${fn}">${fn}</option>`).join('')}</select>
                 <select class="f-supplier bg-white border rounded p-1.5 text-xs"><option value="">Supplier</option>${(m.vendors || []).map(v => `<option value="${v}">${v}</option>`).join('')}</select>
                 <input type="text" placeholder="Description / GSM" class="f-desc bg-white border rounded p-1.5 text-xs">
+                <input type="number" step="any" placeholder="Rate" class="f-rate bg-white border rounded p-1.5 text-xs">
                 <button type="button" onclick="this.closest('.fabric-row').remove()" class="text-red-500 text-xs font-bold"><i class="fa-solid fa-trash"></i> Remove</button>
             `;
             container.appendChild(div);
@@ -612,11 +613,13 @@
             let m = getMasters();
             let container = document.getElementById("processRowsContainer");
             let div = document.createElement("div");
-            div.className = "process-row bg-slate-50 border rounded-xl p-3 grid grid-cols-1 sm:grid-cols-4 gap-3 items-center";
+            div.className = "process-row bg-slate-50 border rounded-xl p-3 grid grid-cols-1 sm:grid-cols-6 gap-3 items-center";
             div.innerHTML = `
                 <select class="p-name bg-white border rounded p-1.5 text-xs">${(m.processes || []).map(p => `<option value="${p}">${p}</option>`).join('')}</select>
+                <select class="p-item bg-white border rounded p-1.5 text-xs"><option value="">Process Name</option>${(m.processNames || []).map(pn => `<option value="${pn}">${pn}</option>`).join('')}</select>
                 <select class="p-vendor bg-white border rounded p-1.5 text-xs"><option value="">Vendor</option>${(m.vendors || []).map(v => `<option value="${v}">${v}</option>`).join('')}</select>
                 <input type="text" placeholder="Process Description" class="p-desc bg-white border rounded p-1.5 text-xs">
+                <input type="number" step="any" placeholder="Rate" class="p-rate bg-white border rounded p-1.5 text-xs">
                 <button type="button" onclick="this.closest('.process-row').remove()" class="text-red-500 text-xs font-bold"><i class="fa-solid fa-trash"></i> Remove</button>
             `;
             container.appendChild(div);
@@ -626,9 +629,11 @@
             let m = getMasters();
             let container = document.getElementById("trimRowsContainer");
             let div = document.createElement("div");
-            div.className = "trim-row bg-slate-50 border rounded-xl p-3 grid grid-cols-1 sm:grid-cols-5 gap-3 items-center";
+            div.className = "trim-row bg-slate-50 border rounded-xl p-3 grid grid-cols-1 sm:grid-cols-7 gap-3 items-center";
             div.innerHTML = `
                 <select class="t-name bg-white border rounded p-1.5 text-xs">${(m.trims || []).map(t => `<option value="${t}">${t}</option>`).join('')}</select>
+                <select class="t-item bg-white border rounded p-1.5 text-xs"><option value="">Trim Name</option>${(m.trimNames || []).map(tn => `<option value="${tn}">${tn}</option>`).join('')}</select>
+                <select class="t-vendor bg-white border rounded p-1.5 text-xs"><option value="">Vendor</option>${(m.vendors || []).map(v => `<option value="${v}">${v}</option>`).join('')}</select>
                 <select class="t-color bg-white border rounded p-1.5 text-xs"><option value="">Color</option>${(m.colors || []).map(c => `<option value="${c}">${c}</option>`).join('')}</select>
                 <input type="text" placeholder="Description" class="t-desc bg-white border rounded p-1.5 text-xs">
                 <input type="number" placeholder="Rate" class="t-rate bg-white border rounded p-1.5 text-xs">
@@ -640,54 +645,80 @@
         // Send Data to Google Sheet Web App (with Dynamic Master Columns)
         async function sendCardToGoogleSheet(cardData) {
             if (!GOOGLE_SHEET_URL || GOOGLE_SHEET_URL.includes("PASTE_YOUR_WEB_APP_URL_HERE")) {
-            //if (!GOOGLE_SHEET_URL || GOOGLE_SHEET_URL.includes("https://script.google.com/macros/s/AKfycbxnYnS5cVqqTfj1RQikepTx9BA1_w-RDYj0_7s-MnVX8iJz0-L2M6fNpqU6PUbkmFjDoA/exec")) {
+            //if (!GOOGLE_SHEET_URL || GOOGLE_SHEET_URL.includes("https://script.google.com/macros/s/AKfycbxdmniC23e4QOBnnWI53Cwn2LuxqcUOeuoo5H6HmM3NnFQA6JFAuEoiVJJjtIIEFBzotw/exec")) {
                 console.warn("Google Sheet URL set nahi hai.");
                 return false;
             }
 
             try {
                 const masters = getMasters();
-                const record = {
+                const INCLUDE_EXTRA_COLUMNS = true;   // GSM / Description / Trim Color ke extra columns (false = hata do)
+                const join = (arr) => arr.filter(v => v !== "" && v !== undefined && v !== null).join(" | ");
+                // Sirf ek value ho aur number ho to number hi bhejo (Sheet mein 200 number banke jaye)
+                const val = (arr) => {
+                    const j = join(arr);
+                    return (arr.filter(v => v !== "" && v !== undefined && v !== null).length === 1 && j !== "" && !isNaN(j)) ? Number(j) : j;
+                };
+                const rateOf = (x) => (x && x !== "0.00") ? x : "";
+
+                // Article ki common details (har color-row mein repeat hongi)
+                const common = {
                     Timestamp: new Date().toLocaleString(),
                     Article_Name: cardData.articleName || "",
                     Brand: cardData.brand || "",
                     Section: cardData.section || "",
                     Sub_Section: cardData.subSection || "",
                     Category: cardData.category || "",
-                    Designer: cardData.designer || "",
-                    Colors_Selected: (cardData.colors || []).map(c => `${c.no}: ${c.color}`).join(" | ")
+                    Designer: cardData.designer || ""
                 };
 
-                // 1. Fabrics dropdown masters ke hisaab se alag-alag columns
-                (masters.fabrics || []).forEach(fabMaster => {
-                    const matched = (cardData.fabrics || []).filter(f => f.type === fabMaster);
-                    record[`Fabric - ${fabMaster}`] = matched
-                        .map(f => [f.name, f.supplier, f.desc].filter(Boolean).join(" / "))
-                        .join(" | ");
+                const base = {};   // color ke baad ke columns - sab colors ke liye same
+
+                // Teeno sections ek hi pattern par:  <Section> - <MASTER> (naam) | - VENDOR | - RATE (+ extras)
+                // FABRIC
+                (masters.fabrics || []).forEach(m => {
+                    const rows = (cardData.fabrics || []).filter(f => f.type === m);
+                    base[`Fabric - ${m}`]          = join(rows.map(f => f.name));
+                    base[`Fabric - ${m} - VENDOR`] = join(rows.map(f => f.supplier));
+                    base[`Fabric - ${m} - RATE`]   = val(rows.map(f => f.rate));
+                    if (INCLUDE_EXTRA_COLUMNS) base[`Fabric - ${m} - GSM/DESC`] = join(rows.map(f => f.desc));
                 });
 
-                // 2. Processes dropdown masters ke hisaab se alag-alag columns
-                (masters.processes || []).forEach(procMaster => {
-                    const matched = (cardData.processes || []).filter(p => p.name === procMaster);
-                    record[`Process - ${procMaster}`] = matched
-                        .map(p => [p.vendor, p.desc].filter(Boolean).join(" / "))
-                        .join(" | ");
+                // PROCESS
+                (masters.processes || []).forEach(m => {
+                    const rows = (cardData.processes || []).filter(p => p.name === m);
+                    base[`Process - ${m}`]          = join(rows.map(p => p.item));
+                    base[`Process - ${m} - VENDOR`] = join(rows.map(p => p.vendor));
+                    base[`Process - ${m} - RATE`]   = val(rows.map(p => p.rate));
+                    if (INCLUDE_EXTRA_COLUMNS) base[`Process - ${m} - DESC`] = join(rows.map(p => p.desc));
                 });
 
-                // 3. Trims / Accessories dropdown masters ke hisaab se alag-alag columns
-                (masters.trims || []).forEach(trimMaster => {
-                    const matched = (cardData.trims || []).filter(t => t.name === trimMaster);
-                    record[`Trim - ${trimMaster}`] = matched
-                        .map(t => [t.color, t.desc, t.rate ? `Rate:${t.rate}` : ""].filter(Boolean).join(" / "))
-                        .join(" | ");
+                // TRIMS / ACCESSORIES
+                (masters.trims || []).forEach(m => {
+                    const rows = (cardData.trims || []).filter(t => t.name === m);
+                    base[`Trim - ${m}`]          = join(rows.map(t => t.item));
+                    base[`Trim - ${m} - VENDOR`] = join(rows.map(t => t.vendor));
+                    base[`Trim - ${m} - RATE`]   = val(rows.map(t => rateOf(t.rate)));
+                    if (INCLUDE_EXTRA_COLUMNS) {
+                        base[`Trim - ${m} - COLOR`] = join(rows.map(t => t.color));
+                        base[`Trim - ${m} - DESC`]  = join(rows.map(t => t.desc));
+                    }
                 });
 
-                await fetch(GOOGLE_SHEET_URL, {
-                    method: "POST",
-                    mode: "no-cors",
-                    headers: { "Content-Type": "text/plain;charset=utf-8" },
-                    body: JSON.stringify({ record })
-                });
+                // Har color ki ALAG row: color no. + color name, baaki sab same
+                let colors = (cardData.colors || []).filter(c => c.no || c.color);
+                if (colors.length === 0) colors = [{ no: "", color: "" }];
+
+                for (const c of colors) {
+                    const record = { ...common, "color no.": c.no || "", "color name": c.color || "", ...base };
+                    // ek ek karke bhejo (await) taaki rows sahi order mein aayein
+                    await fetch(GOOGLE_SHEET_URL, {
+                        method: "POST",
+                        mode: "no-cors",
+                        headers: { "Content-Type": "text/plain;charset=utf-8" },
+                        body: JSON.stringify({ record })
+                    });
+                }
 
                 return true;
             } catch (err) {
@@ -725,15 +756,15 @@
             });
 
             document.querySelectorAll(".fabric-row").forEach(r => {
-                cardData.fabrics.push({ type: r.querySelector(".f-type").value, name: r.querySelector(".f-name").value, supplier: r.querySelector(".f-supplier").value, desc: r.querySelector(".f-desc").value });
+                cardData.fabrics.push({ type: r.querySelector(".f-type").value, name: r.querySelector(".f-name").value, supplier: r.querySelector(".f-supplier").value, desc: r.querySelector(".f-desc").value, rate: r.querySelector(".f-rate").value || "" });
             });
 
             document.querySelectorAll(".process-row").forEach(r => {
-                cardData.processes.push({ name: r.querySelector(".p-name").value, vendor: r.querySelector(".p-vendor").value, desc: r.querySelector(".p-desc").value });
+                cardData.processes.push({ name: r.querySelector(".p-name").value, item: r.querySelector(".p-item").value, vendor: r.querySelector(".p-vendor").value, desc: r.querySelector(".p-desc").value, rate: r.querySelector(".p-rate").value || "" });
             });
 
             document.querySelectorAll(".trim-row").forEach(r => {
-                cardData.trims.push({ name: r.querySelector(".t-name").value, color: r.querySelector(".t-color").value, desc: r.querySelector(".t-desc").value, rate: r.querySelector(".t-rate").value || "0.00" });
+                cardData.trims.push({ name: r.querySelector(".t-name").value, item: r.querySelector(".t-item").value, vendor: r.querySelector(".t-vendor").value, color: r.querySelector(".t-color").value, desc: r.querySelector(".t-desc").value, rate: r.querySelector(".t-rate").value || "0.00" });
             });
 
             // 1. Local storage save (remove old edited name if renamed, plus same articleName)
@@ -928,6 +959,7 @@
                     row.querySelector(".f-name").value = fab.name || "";
                     row.querySelector(".f-supplier").value = fab.supplier || "";
                     row.querySelector(".f-desc").value = fab.desc || "";
+                    row.querySelector(".f-rate").value = fab.rate || "";
                 });
             } else {
                 addFabricRow();
@@ -941,8 +973,10 @@
                     addProcessRow();
                     let row = processContainer.lastElementChild;
                     row.querySelector(".p-name").value = proc.name || (m.processes[0] || "");
+                    row.querySelector(".p-item").value = proc.item || "";
                     row.querySelector(".p-vendor").value = proc.vendor || "";
                     row.querySelector(".p-desc").value = proc.desc || "";
+                    row.querySelector(".p-rate").value = proc.rate || "";
                 });
             } else {
                 addProcessRow();
@@ -956,6 +990,8 @@
                     addTrimRow();
                     let row = trimContainer.lastElementChild;
                     row.querySelector(".t-name").value = tr.name || (m.trims[0] || "");
+                    row.querySelector(".t-item").value = tr.item || "";
+                    row.querySelector(".t-vendor").value = tr.vendor || "";
                     row.querySelector(".t-color").value = tr.color || "";
                     row.querySelector(".t-desc").value = tr.desc || "";
                     row.querySelector(".t-rate").value = tr.rate && tr.rate !== "0.00" ? tr.rate : "";
