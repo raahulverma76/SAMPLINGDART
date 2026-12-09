@@ -639,7 +639,7 @@
 
         // Send Data to Google Sheet Web App (with Dynamic Master Columns)
         async function sendCardToGoogleSheet(cardData) {
-            if (!GOOGLE_SHEET_URL || GOOGLE_SHEET_URL.includes("PASTE_YOUR_WEB_APP_URL_HERE")) {
+            if (!GOOGLE_SHEET_URL || GOOGLE_SHEET_URL.includes("https://script.google.com/macros/s/AKfycbz0M1YfYxCgYyP2zIvtSXahnl66Zm99MChfNXbKBIjDQOtL6j_hMWVV4kJvzDd0axP33Q/exec")) {
                 console.warn("Google Sheet URL set nahi hai.");
                 return false;
             }
