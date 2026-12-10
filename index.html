@@ -120,7 +120,11 @@
                         <i class="fa-solid fa-file-lines text-blue-600"></i> 1. Basic Article & Style Details & Photo
                     </h2>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 sm:gap-4 items-center">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 items-center">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Season *</label>
+                            <select id="seasonSel" required class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm"></select>
+                        </div>
                         <div>
                             <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Article / Style Name *</label>
                             <input type="text" id="articleName" required placeholder="e.g. OG-702" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
@@ -157,7 +161,7 @@
                             </select>
                         </div>
                         <div>
-                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Article Photo (Camera/PC)</label>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Article Photo (Camera / Upload)</label>
                             <input type="file" id="articlePhoto" accept="image/*" class="w-full text-xs file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 border border-slate-300 rounded-lg p-1">
                         </div>
                     </div>
@@ -250,11 +254,11 @@
             <div id="admin_dashboard" class="space-y-4">
                 <div id="dbStats" class="grid grid-cols-3 gap-2 sm:gap-3"></div>
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 sm:p-5">
-                    <h2 class="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2"><i class="fa-solid fa-user-pen text-blue-600"></i> Designer wise (click karo to unke cards dekho)</h2>
+                    <h2 class="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2"><i class="fa-solid fa-user-pen text-blue-600"></i> Designer-wise Summary (click a designer to view their cards)</h2>
                     <div id="dbDesigners" class="space-y-1.5"></div>
                 </div>
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 sm:p-5">
-                    <h2 class="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2"><i class="fa-solid fa-border-all text-purple-600"></i> Saare Cards</h2>
+                    <h2 class="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2"><i class="fa-solid fa-border-all text-purple-600"></i> All Cards</h2>
                     <div id="dbHost"></div>
                 </div>
             </div>
@@ -271,11 +275,11 @@
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm border-collapse min-w-[300px]">
-                        <thead><tr class="bg-slate-100 border-b border-slate-200"><th class="p-3">Username</th><th class="p-3">Role</th><th class="p-3 text-right">Action</th></tr></thead>
+                        <thead><tr class="bg-slate-100 border-b border-slate-200"><th class="p-3">Username</th><th class="p-3">Password</th><th class="p-3">Role</th><th class="p-3 text-right">Action</th></tr></thead>
                         <tbody id="usersTableBody"></tbody>
                     </table>
                 </div>
-                <p class="text-xs text-slate-500 mt-3">Admin ka apna password bhi yahin "Password" button se badal sakte ho.</p>
+                <p class="text-xs text-slate-500 mt-3">You can also change the admin's own password here using the "Password" button.</p>
             </div>
 
             <!-- MASTERS -->
@@ -287,6 +291,7 @@
                     <div>
                         <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Select Category</label>
                         <select id="masterCategory" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2.5 text-sm">
+                            <option value="seasons">Seasons Master</option>
                             <option value="colors">Colors Master</option>
                             <option value="fabrics">Fabrics Master</option>
                             <option value="fabricNames">Fabric Names Master</option>
@@ -312,7 +317,7 @@
                         </div>
                     </div>
                 </div>
-                <p class="text-xs text-slate-500 mb-3">Naya Fabric / Process / Trim master add karoge to uski nayi columns Google Sheet mein apne aap ban jayengi (agli save par).</p>
+                <p class="text-xs text-slate-500 mb-3">Adding a new Fabric / Process / Trim master automatically creates its new columns in the Google Sheet on the next save.</p>
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4" id="mastersDisplayContainer"></div>
             </div>
         </div>
@@ -336,20 +341,26 @@
 
     <script>
         // ==========================================
-        // GOOGLE SHEETS WEB APP URL  (Apps Script deployment ka /exec URL)
+        // GOOGLE SHEETS WEB APP URL  (Apps Script deployment /exec URL)
         // ==========================================
-        const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbz7i9AXmwj5P-Z1T6mDdY4w8Axoe55WwtN4on6UZT6HgWhUAUJqATJosz8XLiXhS_xIGw/exec";
+        const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbzzB5xme8S10WDzzvXgAwd8AjazXNnV7PLI-ctaYimKAtmsAKfUeOeGt6ObfgiAp2QNVg/exec";
+        const PAGE = 24;                     // number of cards loaded per page
 
         const $ = id => document.getElementById(id);
         const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
         const NO_PHOTO = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="100%" height="100%" fill="#e2e8f0"/><text x="50%" y="50%" fill="#64748b" font-family="Arial" font-size="22" text-anchor="middle" dominant-baseline="middle">No Photo</text></svg>');
-        const MASTER_KEYS = ["colors", "fabrics", "fabricNames", "vendors", "processes", "processNames", "trims", "trimNames"];
+        const MASTER_KEYS = ["seasons", "colors", "fabrics", "fabricNames", "vendors", "processes", "processNames", "trims", "trimNames"];
+        const photoUrl = (id, w) => id ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${w || 300}` : NO_PHOTO;
 
-        let session = null;          // { user, pass, role }
+        let session = null;                  // { user, pass, role }
         let masters = {};
-        let cards = [];
-        let uploadedPhotoData = "";
-        let editingSerial = 0;       // 0 = nayi entry, warna us S.No ki entry edit ho rahi hai
+        let uploadedPhotoData = "";          // newly selected photo (base64)
+        let editingPhotoId = "";             // Drive file id of the existing photo while editing
+        let photoRemoved = false;
+        let editingSerial = 0;               // 0 = new entry, otherwise the S.No being edited
+        let facetsDirty = true;
+        let facets = { designers: [], brands: [], seasons: [], sections: [], categories: [] };
+        const gal = {};                      // gallery state: gal.cv, gal.db
 
         // ------------------------------------------------------------
         //  SERVER CALL
@@ -363,11 +374,11 @@
                     body: JSON.stringify({ action, user: creds && creds.user, pass: creds && creds.pass, ...payload })
                 });
             } catch (e) {
-                throw new Error("Server se connect nahi ho paaya. Internet check karo. (Apps Script deployment 'Who has access: Anyone' honi chahiye.)");
+                throw new Error("Unable to connect to the server. Please check your internet connection. (The Apps Script deployment must have 'Who has access' set to 'Anyone'.)");
             }
             let data;
             try { data = await res.json(); }
-            catch (e) { throw new Error("Server ka jawab samajh nahi aaya. Naya Code.gs paste karke Deploy → Manage deployments → Edit → New version → Deploy kiya?"); }
+            catch (e) { throw new Error("The server response could not be read. Please make sure the latest Code.gs is deployed (Deploy → Manage deployments → Edit → New version → Deploy)."); }
             if (!data.ok) { const err = new Error(data.message || data.error || "Error"); err.code = data.error; throw err; }
             return data;
         }
@@ -377,41 +388,16 @@
         }
 
         // ------------------------------------------------------------
-        //  MASTERS / CARDS STATE
+        //  MASTERS
         // ------------------------------------------------------------
         function mergeMasters(m) {
             const out = {};
             MASTER_KEYS.forEach(k => out[k] = []);
             Object.keys(m || {}).forEach(k => out[k] = Array.isArray(m[k]) ? m[k] : []);
+            if (!out.seasons.length) out.seasons = ["WINTER-2026"];
             return out;
         }
         function getMasters() { return masters; }
-
-        function cardSearchText(c) {
-            const parts = [c.serial, c.articleName, c.brand, c.section, c.subSection, c.category, c.designer];
-            (c.colors || []).forEach(x => parts.push(x.color, x.no));
-            (c.fabrics || []).forEach(x => parts.push(x.type, x.name, x.supplier, x.desc));
-            (c.processes || []).forEach(x => parts.push(x.name, x.item, x.vendor, x.desc));
-            (c.trims || []).forEach(x => parts.push(x.name, x.item, x.vendor, x.color, x.desc));
-            return (" #" + c.serial + " " + parts.filter(v => v !== undefined && v !== null && v !== "").join(" ") + " ").toLowerCase();
-        }
-        function setCards(list) {
-            cards = (list || []).map(c => {
-                c.serial = Number(c.serial);
-                c.colors = c.colors || []; c.fabrics = c.fabrics || []; c.processes = c.processes || []; c.trims = c.trims || [];
-                c._s = cardSearchText(c);
-                return c;
-            });
-        }
-        async function refreshCards(showBusy) {
-            try {
-                if (showBusy) busy(true, "Cards refresh ho rahe hain...");
-                const d = await api("listCards");
-                setCards(d.cards);
-                refreshAllViews();
-            } catch (e) { alert(e.message); }
-            finally { if (showBusy) busy(false); }
-        }
         function canEdit(c) { return session && c.designer && c.designer.toLowerCase() === session.user.toLowerCase(); }
         function isAdmin() { return session && session.role === "ADMIN"; }
 
@@ -422,18 +408,18 @@
             const u = $("loginUser").value.trim();
             const p = $("loginPass").value;
             if (!u || !p) return;
-            busy(true, "Login ho raha hai...");
+            busy(true, "Signing in...");
             try {
                 const data = await api("bootstrap", {}, { user: u, pass: p });
                 startSession({ user: data.user, pass: p, role: data.role }, data);
             } catch (e) {
-                alert(e.code === "AUTH" ? "Username ya password galat hai." : e.message);
+                alert(e.code === "AUTH" ? "Incorrect username or password." : e.message);
             } finally { busy(false); }
         }
         function startSession(s, data) {
             session = s;
             masters = mergeMasters(data.masters);
-            setCards(data.cards);
+            facetsDirty = true;
             sessionStorage.setItem("sp_session", JSON.stringify({ user: s.user, pass: s.pass }));
             $("loginScreen").classList.add("hidden");
             $("topBar").classList.remove("hidden");
@@ -445,7 +431,7 @@
             showCardsView();
         }
         function logout() {
-            session = null; cards = []; editingSerial = 0;
+            session = null; editingSerial = 0;
             sessionStorage.removeItem("sp_session");
             $("loginUser").value = ""; $("loginPass").value = "";
             $("loginScreen").classList.remove("hidden");
@@ -458,7 +444,7 @@
             if (!saved) return;
             try {
                 const c = JSON.parse(saved);
-                busy(true, "Wapas login ho raha hai...");
+                busy(true, "Restoring your session...");
                 const data = await api("bootstrap", {}, c);
                 startSession({ user: data.user, pass: c.pass, role: data.role }, data);
             } catch (e) { sessionStorage.removeItem("sp_session"); }
@@ -480,26 +466,24 @@
             editingSerial = 0;
             $("entryForm").reset();
             $("brandName").value = "METTLE";
-            removePhoto();
+            removePhoto(true);
             showEntryForm();
         }
         function showEntryForm() {
             hideAllViews(); $("entryFormView").classList.remove("hidden"); setNav("form");
-            if (!editingSerial) loadMastersToDropdowns();
+            if (!editingSerial) loadMastersToDropdowns(); else fillSeason();
             updateEditBanner();
             window.scrollTo({ top: 0 });
         }
         function showCardsView() {
             hideAllViews(); $("cardsView").classList.remove("hidden"); setNav("cards");
             editingSerial = 0;
-            refreshAllViews();
-            refreshCards(false);        // doosre users ki nayi entries bhi aa jayein
+            loadGallery("cv", false);
         }
         function showAdminPortal() {
             if (!isAdmin()) return;
             hideAllViews(); $("adminPortalView").classList.remove("hidden"); setNav("admin");
             showAdminTab("dashboard");
-            refreshCards(false);
         }
         function showAdminTab(tab) {
             ["dashboard", "users", "masters"].forEach(t => {
@@ -510,28 +494,23 @@
             if (tab === "users") loadUsers();
             if (tab === "masters") renderMastersList();
         }
-        function refreshAllViews() {
-            if (!session) return;
-            fillFilters("cv"); renderGallery("cv");
-            if (isAdmin() && !$("adminPortalView").classList.contains("hidden")) renderDashboard();
-        }
         function updateEditBanner() {
             const b = $("editBanner");
             if (editingSerial) {
-                const c = cards.find(x => x.serial === editingSerial);
-                b.innerHTML = `<i class="fa-solid fa-pen-to-square mr-1"></i> Edit Mode &mdash; S.No <b>#${editingSerial}</b> ${c ? "(" + esc(c.articleName) + ")" : ""}`;
+                b.innerHTML = `<i class="fa-solid fa-pen-to-square mr-1"></i> Edit Mode &mdash; S.No <b>#${editingSerial}</b> (${esc($("articleName").value)})`;
                 b.classList.remove("hidden");
             } else b.classList.add("hidden");
         }
 
         // ------------------------------------------------------------
-        //  PHOTO  (chhoti compress karke - sheet ke cell mein fit hone ke liye)
+        //  PHOTO  (compressed, then stored in Google Drive)
         // ------------------------------------------------------------
         $("articlePhoto").addEventListener("change", async function (e) {
             const file = e.target.files[0];
             if (!file) return;
             try {
                 uploadedPhotoData = await compressImage(file);
+                photoRemoved = false;
                 $("photoPreview").src = uploadedPhotoData;
                 $("photoPreviewContainer").classList.remove("hidden");
             } catch (err) { alert(err.message); removePhoto(); }
@@ -541,7 +520,7 @@
                 const img = new Image();
                 const url = URL.createObjectURL(file);
                 img.onload = () => {
-                    let maxDim = 420, q = 0.72, out = "";
+                    let maxDim = 900, q = 0.78, out = "";
                     for (let i = 0; i < 14; i++) {
                         const r = Math.min(1, maxDim / Math.max(img.width, img.height));
                         const cv = document.createElement("canvas");
@@ -550,19 +529,20 @@
                         ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
                         ctx.drawImage(img, 0, 0, cv.width, cv.height);
                         out = cv.toDataURL("image/jpeg", q);
-                        if (out.length <= 32000) break;
-                        if (q > 0.42) q -= 0.1; else maxDim = Math.round(maxDim * 0.8);
+                        if (out.length <= 260000) break;           // ~190 KB
+                        if (q > 0.5) q -= 0.08; else maxDim = Math.round(maxDim * 0.82);
                     }
                     URL.revokeObjectURL(url);
                     resolve(out);
                 };
-                img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Photo padh nahi paaye, dusri photo try karo.")); };
+                img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("The photo could not be read. Please try a different image.")); };
                 img.src = url;
             });
         }
-        function removePhoto() {
+        function removePhoto(fresh) {
             $("articlePhoto").value = "";
             uploadedPhotoData = "";
+            if (fresh) { editingPhotoId = ""; photoRemoved = false; } else if (editingPhotoId) photoRemoved = true;
             $("photoPreviewContainer").classList.add("hidden");
         }
 
@@ -573,10 +553,10 @@
             try { const d = await api("listUsers"); renderUsersTable(d.users); } catch (e) { alert(e.message); }
         }
         function renderUsersTable(users) {
-            const tbody = $("usersTableBody");
-            tbody.innerHTML = (users || []).map(u => `
+            $("usersTableBody").innerHTML = (users || []).map(u => `
                 <tr class="border-b border-slate-100">
                     <td class="p-3 font-semibold">${esc(u.user)}</td>
+                    <td class="p-3 font-mono text-xs">${esc(u.pass)}</td>
                     <td class="p-3"><span class="bg-blue-50 text-blue-600 px-2 py-0.5 rounded text-xs font-bold">${esc(u.role)}</span></td>
                     <td class="p-3 text-right whitespace-nowrap">
                         <button onclick="changePassword(decodeURIComponent('${encodeURIComponent(u.user)}'))" class="text-amber-600 font-bold text-xs mr-3"><i class="fa-solid fa-key"></i> Password</button>
@@ -586,52 +566,52 @@
         }
         async function createNewUser() {
             const u = $("newUsername").value.trim(), p = $("newPassword").value;
-            if (!u || !p) { alert("Username aur password dono likho."); return; }
-            busy(true, "User ban raha hai...");
+            if (!u || !p) { alert("Please enter both a username and a password."); return; }
+            busy(true, "Creating user...");
             try {
                 const d = await api("createUser", { newUser: u, newPass: p });
                 $("newUsername").value = ""; $("newPassword").value = "";
                 renderUsersTable(d.users);
-                alert("User ban gaya ✅");
+                alert("User created successfully ✅");
             } catch (e) { alert(e.message); } finally { busy(false); }
         }
         async function deleteUser(name) {
-            if (!confirm(`User "${name}" delete karna hai? (Uski banayi entries rahengi.)`)) return;
+            if (!confirm(`Delete user "${name}"? Entries created by this user will remain.`)) return;
             busy(true);
             try { const d = await api("deleteUser", { target: name }); renderUsersTable(d.users); }
             catch (e) { alert(e.message); } finally { busy(false); }
         }
         async function changePassword(name) {
-            const np = prompt(`"${name}" ka NAYA password likho:`);
+            const np = prompt(`Enter a new password for "${name}":`);
             if (np === null) return;
-            if (!np.trim()) { alert("Password khaali nahi ho sakta."); return; }
-            busy(true, "Password badal raha hai...");
+            if (!np.trim()) { alert("Password cannot be empty."); return; }
+            busy(true, "Updating password...");
             try {
                 const d = await api("setPassword", { target: name, newPass: np });
-                if (name.toLowerCase() === session.user.toLowerCase()) {      // apna password badla to session update
+                if (name.toLowerCase() === session.user.toLowerCase()) {
                     session.pass = np;
                     sessionStorage.setItem("sp_session", JSON.stringify({ user: session.user, pass: np }));
                 }
                 renderUsersTable(d.users);
-                alert(`"${name}" ka password badal gaya ✅`);
+                alert(`Password for "${name}" updated successfully ✅`);
             } catch (e) { alert(e.message); } finally { busy(false); }
         }
 
         // ------------------------------------------------------------
-        //  ADMIN: MASTERS  (server par save hote hain)
+        //  ADMIN: MASTERS  (saved on the server)
         // ------------------------------------------------------------
         async function persistMasters() {
-            busy(true, "Masters save ho rahe hain...");
+            busy(true, "Saving masters...");
             try { const d = await api("saveMasters", { masters }); masters = mergeMasters(d.masters); }
             catch (e) { alert(e.message); }
-            finally { busy(false); renderMastersList(); }
+            finally { busy(false); renderMastersList(); refreshColorList(); }
         }
         async function addMasterItem() {
             const cat = $("masterCategory").value;
             const val = $("masterItemValue").value.trim().toUpperCase();
             if (!val) return;
             if (!masters[cat]) masters[cat] = [];
-            if (masters[cat].includes(val)) { alert("Ye pehle se hai!"); return; }
+            if (masters[cat].includes(val)) { alert("This item already exists."); return; }
             masters[cat].push(val);
             $("masterItemValue").value = "";
             await persistMasters();
@@ -639,7 +619,7 @@
         function uploadBulkExcel() {
             const cat = $("masterCategory").value;
             const fileInput = $("bulkFile");
-            if (fileInput.files.length === 0) { alert("Excel/CSV file chuno"); return; }
+            if (fileInput.files.length === 0) { alert("Please choose an Excel / CSV file."); return; }
             const reader = new FileReader();
             reader.onload = async function (e) {
                 const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
@@ -650,13 +630,13 @@
                 });
                 fileInput.value = "";
                 await persistMasters();
-                alert("Bulk upload ho gaya ✅");
+                alert("Bulk upload completed ✅");
             };
             reader.readAsArrayBuffer(fileInput.files[0]);
         }
         async function removeMasterItem(cat, idx) {
             const item = masters[cat][idx];
-            if (!confirm(`"${item}" master se hatana hai?`)) return;
+            if (!confirm(`Remove "${item}" from this master list?`)) return;
             masters[cat].splice(idx, 1);
             await persistMasters();
         }
@@ -679,7 +659,13 @@
         const opts = (arr, first) => (first !== undefined ? `<option value="">${first}</option>` : "") + (arr || []).map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
         const colorNo = n => "Color " + String(n).padStart(2, "0");
 
+        function fillSeason(selected) {
+            const el = $("seasonSel"), list = getMasters().seasons || [];
+            el.innerHTML = list.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+            el.value = selected || list[list.length - 1] || "";       // default = newest season (last in the list)
+        }
         function loadMastersToDropdowns() {
+            fillSeason();
             ["colorRowsContainer", "fabricRowsContainer", "processRowsContainer", "trimRowsContainer"].forEach(id => $(id).innerHTML = "");
             addColorRow(); addFabricRow(); addProcessRow(); addTrimRow();
         }
@@ -732,18 +718,18 @@
                 + rmBtn(".trim-row");
             $("trimRowsContainer").appendChild(div);
         }
-        function setSel(sel, val) {          // master se hata di gayi value bhi dikhe
+        function setSel(sel, val) {          // keep values that were later removed from the master visible
             val = val || "";
             if (val && ![...sel.options].some(o => o.value === val)) sel.add(new Option(val, val));
             sel.value = val;
         }
 
         // ------------------------------------------------------------
-        //  SHEET RECORDS  (Excel columns: har master ke hisaab se)
+        //  SHEET RECORDS  (Excel columns: one group per master)
         // ------------------------------------------------------------
         function buildRecords(cardData) {
             const m = getMasters();
-            const INCLUDE_EXTRA_COLUMNS = true;   // GSM / Description / Trim Color ke extra columns (false = hata do)
+            const INCLUDE_EXTRA_COLUMNS = true;   // extra GSM / Description / Trim Color columns (set to false to remove)
             const clean = v => v !== "" && v !== undefined && v !== null;
             const join = arr => arr.filter(clean).join(" | ");
             const val = arr => { const a = arr.filter(clean); const j = a.join(" | "); return (a.length === 1 && !isNaN(j)) ? Number(j) : j; };
@@ -753,6 +739,7 @@
                 Timestamp: new Date().toLocaleString(),
                 Article_Name: cardData.articleName || "",
                 Brand: cardData.brand || "",
+                Season: cardData.season || "",
                 Section: cardData.section || "",
                 Sub_Section: cardData.subSection || "",
                 Category: cardData.category || "",
@@ -793,59 +780,67 @@
         // ------------------------------------------------------------
         async function saveAndCreateCard() {
             const articleName = $("articleName").value.trim().toUpperCase();
-            if (!articleName) { alert("Style / Article Name likho"); return; }
-
-            const old = editingSerial ? cards.find(c => c.serial === editingSerial) : null;
-            if (editingSerial && old && !canEdit(old)) { alert(`Ye entry "${old.designer}" ne banayi hai. Sirf wahi edit kar sakta hai.`); return; }
+            if (!articleName) { alert("Please enter the Article / Style Name."); return; }
 
             const cardData = {
-                brand: $("brandName").value, articleName,
+                brand: $("brandName").value, season: $("seasonSel").value, articleName,
                 section: $("section").value, subSection: $("subSection").value, category: $("category").value,
-                photo: uploadedPhotoData || "",
                 colors: [], fabrics: [], processes: [], trims: [],
-                designer: old ? old.designer : session.user
+                designer: editingSerial ? (ownerOfEdit || session.user) : session.user
             };
             document.querySelectorAll(".color-row").forEach(r => cardData.colors.push({ no: r.querySelector(".c-no").value, color: r.querySelector(".c-name").value }));
             document.querySelectorAll(".fabric-row").forEach(r => cardData.fabrics.push({ type: r.querySelector(".f-type").value, name: r.querySelector(".f-name").value, supplier: r.querySelector(".f-supplier").value, desc: r.querySelector(".f-desc").value, rate: r.querySelector(".f-rate").value || "" }));
             document.querySelectorAll(".process-row").forEach(r => cardData.processes.push({ name: r.querySelector(".p-name").value, item: r.querySelector(".p-item").value, vendor: r.querySelector(".p-vendor").value, desc: r.querySelector(".p-desc").value, rate: r.querySelector(".p-rate").value || "" }));
             document.querySelectorAll(".trim-row").forEach(r => cardData.trims.push({ name: r.querySelector(".t-name").value, item: r.querySelector(".t-item").value, vendor: r.querySelector(".t-vendor").value, color: r.querySelector(".t-color").value, desc: r.querySelector(".t-desc").value, rate: r.querySelector(".t-rate").value || "" }));
 
+            const payloadCard = { ...cardData };
+            if (uploadedPhotoData) payloadCard.photoData = uploadedPhotoData;
+            else if (photoRemoved) payloadCard.removePhoto = true;
+
             const btn = $("saveSubmitBtn"), orig = btn.innerHTML;
             btn.disabled = true; btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Saving...`;
             try {
-                const d = await api("saveCard", { serial: editingSerial, card: cardData, records: buildRecords(cardData) });
+                const d = await api("saveCard", { serial: editingSerial, card: payloadCard, records: buildRecords(cardData) });
                 const wasEdit = !!editingSerial;
-                editingSerial = 0;
-                await refreshCards(false);
-                alert(wasEdit ? `S.No #${d.serial} update ho gaya ✅ (Excel mein bhi)` : `Card ban gaya ✅  S.No #${d.serial}  (Excel mein bhi chala gaya)`);
+                editingSerial = 0; facetsDirty = true;
+                alert(wasEdit ? `S.No #${d.serial} updated successfully ✅ (Excel sheet updated as well)` : `Card created ✅  S.No #${d.serial}  (also added to the Excel sheet)`);
                 showCardsView();
                 openCard(d.serial);
             } catch (e) {
-                alert("Save nahi hua: " + e.message + "\n\n(Form mein tumhara data wahi hai, dobara try kar sakte ho.)");
+                alert("Unable to save: " + e.message + "\n\n(Your form data has been kept. Please try again.)");
             } finally { btn.disabled = false; btn.innerHTML = orig; }
         }
+        let ownerOfEdit = "";
 
         // ------------------------------------------------------------
-        //  EDIT / DELETE  (S.No ke base par)
+        //  EDIT / DELETE  (based on S.No)
         // ------------------------------------------------------------
-        function editEntry(serial) {
-            const card = cards.find(c => c.serial === serial);
-            if (!card) { alert("Entry nahi mili!"); return; }
-            if (!canEdit(card)) { alert(`Ye entry "${card.designer}" ne banayi hai. Sirf wahi isko edit kar sakta hai.`); return; }
+        async function getCardFull(serial) {
+            const d = await api("getCard", { serial });
+            return d.card;
+        }
+        async function editEntry(serial) {
+            busy(true, "Opening entry...");
+            let card;
+            try { card = await getCardFull(serial); } catch (e) { busy(false); alert(e.message); return; }
+            busy(false);
+            if (!canEdit(card)) { alert(`This entry was created by "${card.designer}". Only the creator can edit it.`); return; }
             closeCard();
-            editingSerial = card.serial;
+            editingSerial = card.serial; ownerOfEdit = card.designer;
             showEntryForm();
 
             $("articleName").value = card.articleName || "";
             $("brandName").value = card.brand || "METTLE";
+            setSel($("seasonSel"), card.season || "WINTER-2026");
             $("section").value = card.section || "";
             $("subSection").value = card.subSection || "";
             $("category").value = card.category || "";
-            if (card.photo) {
-                uploadedPhotoData = card.photo;
-                $("photoPreview").src = card.photo;
+            removePhoto(true);
+            if (card.photoId) {
+                editingPhotoId = card.photoId;
+                $("photoPreview").src = photoUrl(card.photoId, 300);
                 $("photoPreviewContainer").classList.remove("hidden");
-            } else removePhoto();
+            }
 
             const fill = (containerId, list, addFn, apply) => {
                 const c = $(containerId); c.innerHTML = "";
@@ -872,23 +867,22 @@
         }
 
         async function deleteEntry(serial) {
-            if (!isAdmin()) { alert("Delete sirf ADMIN kar sakta hai."); return; }
-            const c = cards.find(x => x.serial === serial);
-            if (!confirm(`S.No #${serial} (${c ? c.articleName : ""}) ko delete karna hai?\nExcel se bhi hat jayegi.`)) return;
-            busy(true, "Delete ho raha hai...");
+            if (!isAdmin()) { alert("Only an ADMIN can delete entries."); return; }
+            if (!confirm(`Delete S.No #${serial}?\nIt will also be removed from the Excel sheet.`)) return;
+            busy(true, "Deleting...");
             try {
                 await api("deleteCard", { serial });
-                cards = cards.filter(x => x.serial !== serial);
+                facetsDirty = true;
                 closeCard();
-                refreshAllViews();
+                reloadVisibleGalleries();
             } catch (e) { alert(e.message); } finally { busy(false); }
         }
 
         function resetForm() {
             $("entryForm").reset();
             $("brandName").value = "METTLE";
-            removePhoto();
-            loadMastersToDropdowns();
+            removePhoto(true);
+            loadMastersToDropdowns();      // season is also reset to its default
         }
 
         // ------------------------------------------------------------
@@ -904,7 +898,7 @@
             return `
                 <div class="print-card bg-white border-2 border-slate-800 p-4 sm:p-6 rounded-xl shadow-lg space-y-4">
                     <div class="flex justify-between items-center gap-2 border-b-2 border-slate-800 pb-3">
-                        <div class="border border-slate-800 px-3 py-1 font-bold text-xs">WINTER-2026</div>
+                        <div class="border border-slate-800 px-3 py-1 font-bold text-xs">${esc(c.season || "WINTER-2026")}</div>
                         <h2 class="text-base sm:text-2xl font-extrabold uppercase tracking-wide text-center">Sample Catalog Report</h2>
                         <div class="border border-slate-800 px-3 py-1 font-bold text-xs text-center">S.No ${c.serial}<br>${esc(c.articleName)}</div>
                     </div>
@@ -916,7 +910,7 @@
                         </div>
                         <div class="flex justify-center md:justify-end">
                             <div class="print-photo-box border-2 border-slate-800 p-1 bg-slate-50 w-40 h-44 flex items-center justify-center">
-                                <img src="${c.photo ? c.photo : NO_PHOTO}" class="max-w-full max-h-full object-contain" alt="Article Photo">
+                                <img src="${photoUrl(c.photoId, 700)}" referrerpolicy="no-referrer" class="max-w-full max-h-full object-contain" alt="Article Photo">
                             </div>
                         </div>
                     </div>
@@ -943,13 +937,15 @@
                 </div>`;
         }
 
-        function openCard(serial) {
-            const c = cards.find(x => x.serial === Number(serial));
-            if (!c) return;
+        async function openCard(serial) {
+            busy(true, "Opening card...");
+            let c;
+            try { c = await getCardFull(Number(serial)); } catch (e) { busy(false); alert(e.message); return; }
+            busy(false);
             let actions = `<button onclick="closeCard()" class="bg-white text-slate-800 font-bold text-sm px-4 py-2.5 rounded-lg"><i class="fa-solid fa-xmark mr-1"></i> Close</button>`;
             if (canEdit(c)) actions += `<button onclick="editEntry(${c.serial})" class="bg-amber-500 text-white font-bold text-sm px-4 py-2.5 rounded-lg"><i class="fa-solid fa-pen-to-square mr-1"></i> Edit</button>`;
             if (isAdmin()) actions += `<button onclick="deleteEntry(${c.serial})" class="bg-red-600 text-white font-bold text-sm px-4 py-2.5 rounded-lg"><i class="fa-solid fa-trash mr-1"></i> Delete</button>`;
-            if (!canEdit(c)) actions += `<span class="text-xs text-white/90 font-semibold">Sirf <b>${esc(c.designer)}</b> edit kar sakta hai</span>`;
+            if (!canEdit(c)) actions += `<span class="text-xs text-white/90 font-semibold">Only <b>${esc(c.designer)}</b> can edit this entry</span>`;
             $("modalActions").innerHTML = actions;
             $("modalCard").innerHTML = cardHtml(c);
             $("cardModal").classList.remove("hidden");
@@ -963,96 +959,130 @@
         }
 
         // ------------------------------------------------------------
-        //  GALLERY (tiles + search + filters) - Cards view aur Dashboard dono mein
+        //  GALLERY  (server-side paging: search + filters + garment color search)
         // ------------------------------------------------------------
         function galleryHtml(p) {
-            const sel = (id, label) => `<select id="${p}${id}" onchange="renderGallery('${p}')" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-2.5 text-sm"><option value="">${label}</option></select>`;
+            const sel = (id, label) => `<select id="${p}${id}" onchange="loadGallery('${p}', false)" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-2.5 text-sm"><option value="">${label}</option></select>`;
             return `
                 <div class="space-y-3">
-                    <div class="relative">
-                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-3.5 text-slate-400"></i>
-                        <input id="${p}Search" type="search" oninput="renderGallery('${p}')" placeholder="Search: S.No (#12), article, designer, brand, color, fabric, vendor..." class="w-full border border-slate-300 rounded-xl pl-9 pr-3 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div class="relative sm:col-span-2">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-3.5 text-slate-400"></i>
+                            <input id="${p}Search" type="search" oninput="scheduleGallery('${p}')" placeholder="Search: S.No (#12), article, designer, brand, fabric, vendor..." class="w-full border border-slate-300 rounded-xl pl-9 pr-3 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div class="relative">
+                            <i class="fa-solid fa-palette absolute left-3 top-3.5 text-slate-400"></i>
+                            <input id="${p}Color" type="search" list="colorList" oninput="scheduleGallery('${p}')" placeholder="Garment color (color details only)" class="w-full border border-slate-300 rounded-xl pl-9 pr-3 py-3 text-base focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        </div>
                     </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                        ${sel("Designer", "All Designers")}${sel("Brand", "All Brands")}${sel("Section", "All Sections")}${sel("Category", "All Categories")}
+                    <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+                        ${sel("Designer", "All Designers")}${sel("Brand", "All Brands")}${sel("Season", "All Seasons")}${sel("Section", "All Sections")}${sel("Category", "All Categories")}
                         <button type="button" onclick="clearFilters('${p}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-lg py-2.5">Clear</button>
                     </div>
                     <div id="${p}Count" class="text-xs font-bold text-slate-500"></div>
                     <div id="${p}Tiles" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3"></div>
+                    <div class="text-center"><button id="${p}More" type="button" onclick="loadGallery('${p}', true)" class="hidden bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-sm px-6 py-2.5 rounded-lg">Load more</button></div>
                 </div>`;
+        }
+        function refreshColorList() {
+            let dl = $("colorList");
+            if (!dl) { dl = document.createElement("datalist"); dl.id = "colorList"; document.body.appendChild(dl); }
+            dl.innerHTML = (masters.colors || []).map(c => `<option value="${esc(c)}">`).join("");
         }
         function mountGalleries() {
             $("cvHost").innerHTML = galleryHtml("cv");
             $("dbHost").innerHTML = galleryHtml("db");
+            gal.cv = { items: [], total: 0, seq: 0, timer: null };
+            gal.db = { items: [], total: 0, seq: 0, timer: null };
+            refreshColorList();
+        }
+        function galFilters(p) {
+            return {
+                q: $(p + "Search").value.trim(), color: $(p + "Color").value.trim(),
+                designer: $(p + "Designer").value, brand: $(p + "Brand").value, season: $(p + "Season").value,
+                section: $(p + "Section").value, category: $(p + "Category").value
+            };
+        }
+        function scheduleGallery(p) {            // debounce: search shortly after typing stops
+            clearTimeout(gal[p].timer);
+            gal[p].timer = setTimeout(() => loadGallery(p, false), 400);
         }
         function fillFilters(p) {
-            const uniq = f => [...new Set(cards.map(c => c[f]).filter(Boolean))].sort();
-            [["Designer", "designer"], ["Brand", "brand"], ["Section", "section"], ["Category", "category"]].forEach(([id, f]) => {
+            [["Designer", "designers"], ["Brand", "brands"], ["Season", "seasons"], ["Section", "sections"], ["Category", "categories"]].forEach(([id, key]) => {
                 const el = $(p + id); if (!el) return;
                 const cur = el.value, first = el.options[0].text;
-                el.innerHTML = `<option value="">${first}</option>` + uniq(f).map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+                el.innerHTML = `<option value="">${first}</option>` + (facets[key] || []).map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
                 el.value = [...el.options].some(o => o.value === cur) ? cur : "";
             });
         }
-        function clearFilters(p) {
-            $(p + "Search").value = "";
-            ["Designer", "Brand", "Section", "Category"].forEach(id => $(p + id).value = "");
-            renderGallery(p);
+        async function loadGallery(p, append) {
+            const g = gal[p]; if (!g || !$(p + "Tiles")) return;
+            const seq = ++g.seq;
+            const offset = append ? g.items.length : 0;
+            if (!append) $(p + "Count").innerText = "Loading...";
+            try {
+                const wantFacets = facetsDirty;
+                const d = await api("listCards", { filters: galFilters(p), offset, limit: PAGE, facets: wantFacets });
+                if (seq !== g.seq) return;           // stale response: a newer search is already running
+                if (d.facets) { facets = d.facets; facetsDirty = false; fillFilters("cv"); fillFilters("db"); }
+                g.items = append ? g.items.concat(d.cards) : d.cards;
+                g.total = d.total;
+                renderTiles(p);
+            } catch (e) {
+                if (seq === g.seq) { $(p + "Count").innerText = ""; alert(e.message); }
+            }
         }
-        function renderGallery(p) {
-            if (!$(p + "Tiles")) return;
-            const tokens = ($(p + "Search").value || "").toLowerCase().trim().split(/\s+/).filter(Boolean);
-            const f = { designer: $(p + "Designer").value, brand: $(p + "Brand").value, section: $(p + "Section").value, category: $(p + "Category").value };
-            const list = cards.filter(c =>
-                (!f.designer || c.designer === f.designer) && (!f.brand || c.brand === f.brand) &&
-                (!f.section || c.section === f.section) && (!f.category || c.category === f.category) &&
-                tokens.every(t => t.startsWith("#") ? c._s.includes(" " + t + " ") : c._s.includes(t)));
-            $(p + "Count").innerText = `${list.length} ${list.length === 1 ? "card" : "cards"}`;
-            $(p + "Tiles").innerHTML = list.length ? list.map(c => `
+        function reloadVisibleGalleries() {
+            loadGallery("cv", false);
+            if (isAdmin() && !$("adminPortalView").classList.contains("hidden")) renderDashboard();
+        }
+        function clearFilters(p) {
+            $(p + "Search").value = ""; $(p + "Color").value = "";
+            ["Designer", "Brand", "Season", "Section", "Category"].forEach(id => $(p + id).value = "");
+            loadGallery(p, false);
+        }
+        function renderTiles(p) {
+            const g = gal[p];
+            $(p + "Count").innerText = `${g.total} ${g.total === 1 ? "card" : "cards"}` + (g.items.length < g.total ? ` (showing ${g.items.length})` : "");
+            $(p + "More").classList.toggle("hidden", g.items.length >= g.total);
+            $(p + "Tiles").innerHTML = g.items.length ? g.items.map(c => `
                 <button type="button" onclick="openCard(${c.serial})" class="text-left bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm hover:shadow-md active:scale-[.99] transition">
-                    <div class="aspect-square bg-slate-100"><img loading="lazy" src="${c.photo ? c.photo : NO_PHOTO}" class="w-full h-full object-cover" alt=""></div>
+                    <div class="aspect-square bg-slate-100"><img loading="lazy" referrerpolicy="no-referrer" src="${photoUrl(c.photoId, 300)}" class="w-full h-full object-cover" alt=""></div>
                     <div class="p-2.5 space-y-0.5">
                         <div class="flex items-center justify-between gap-1">
                             <span class="text-[11px] font-extrabold bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded">#${c.serial}</span>
                             ${canEdit(c) ? `<span class="text-[10px] font-bold bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded">MINE</span>` : ""}
                         </div>
                         <div class="font-bold text-sm text-slate-900 truncate">${esc(c.articleName)}</div>
-                        <div class="text-[11px] text-slate-500 truncate">${esc(c.brand)} &middot; ${esc(c.category)}</div>
-                        <div class="text-[11px] text-slate-500 truncate"><i class="fa-solid fa-user text-[9px]"></i> ${esc(c.designer)} &middot; ${c.colors.filter(x => x.color).length || 0} colors</div>
+                        <div class="text-[11px] text-slate-500 truncate">${esc(c.season)} &middot; ${esc(c.brand)} &middot; ${esc(c.category)}</div>
+                        <div class="text-[11px] text-slate-500 truncate"><i class="fa-solid fa-user text-[9px]"></i> ${esc(c.designer)} &middot; ${esc((c.colors || []).join(", ")) || "-"}</div>
                     </div>
                 </button>`).join("")
-                : `<div class="col-span-full text-center py-10 text-slate-400 text-sm">Koi card nahi mila.</div>`;
+                : `<div class="col-span-full text-center py-10 text-slate-400 text-sm">No cards found.</div>`;
         }
 
         // ------------------------------------------------------------
         //  ADMIN DASHBOARD
         // ------------------------------------------------------------
-        function renderDashboard() {
-            const by = {};
-            cards.forEach(c => {
-                const d = c.designer || "UNKNOWN";
-                by[d] = by[d] || { cards: 0, colors: 0 };
-                by[d].cards++;
-                by[d].colors += c.colors.filter(x => x.color || x.no).length || 1;
-            });
-            const rows = Object.entries(by).sort((a, b) => b[1].cards - a[1].cards);
-            const max = rows.length ? rows[0][1].cards : 1;
-            const totalColors = rows.reduce((s, r) => s + r[1].colors, 0);
-            const stat = (label, v, cls) => `<div class="rounded-xl border p-3 ${cls}"><div class="text-[11px] font-bold uppercase opacity-70">${label}</div><div class="text-2xl font-extrabold">${v}</div></div>`;
-            $("dbStats").innerHTML = stat("Total Cards (Styles)", cards.length, "bg-blue-50 border-blue-200 text-blue-800")
-                + stat("Total Colors (Pcs)", totalColors, "bg-amber-50 border-amber-200 text-amber-800")
-                + stat("Designers", rows.length, "bg-emerald-50 border-emerald-200 text-emerald-800");
-            $("dbDesigners").innerHTML = rows.length ? rows.map(([name, v]) => `
-                <button type="button" onclick="filterByDesigner(decodeURIComponent('${encodeURIComponent(name)}'))" class="w-full text-left p-2.5 rounded-lg hover:bg-slate-50 border border-slate-100">
-                    <div class="flex justify-between text-sm"><span class="font-bold text-slate-800"><i class="fa-solid fa-user text-slate-400 mr-1"></i>${esc(name)}</span><span class="text-slate-600 text-xs font-semibold">${v.cards} cards &middot; ${v.colors} colors</span></div>
-                    <div class="h-1.5 bg-slate-100 rounded mt-1.5"><div class="h-1.5 bg-blue-500 rounded" style="width:${Math.max(4, Math.round(v.cards / max * 100))}%"></div></div>
-                </button>`).join("") : `<div class="text-sm text-slate-400 p-3">Abhi koi entry nahi.</div>`;
-            fillFilters("db");
-            renderGallery("db");
+        async function renderDashboard() {
+            try {
+                const s = await api("dashboardStats");
+                const max = s.designers.length ? s.designers[0].cards : 1;
+                const stat = (label, v, cls) => `<div class="rounded-xl border p-3 ${cls}"><div class="text-[11px] font-bold uppercase opacity-70">${label}</div><div class="text-2xl font-extrabold">${v}</div></div>`;
+                $("dbStats").innerHTML = stat("Total Cards (Styles)", s.totalCards, "bg-blue-50 border-blue-200 text-blue-800")
+                    + stat("Total Colors (Pcs)", s.totalColors, "bg-amber-50 border-amber-200 text-amber-800")
+                    + stat("Designers", s.designers.length, "bg-emerald-50 border-emerald-200 text-emerald-800");
+                $("dbDesigners").innerHTML = s.designers.length ? s.designers.map(v => `
+                    <button type="button" onclick="filterByDesigner(decodeURIComponent('${encodeURIComponent(v.name)}'))" class="w-full text-left p-2.5 rounded-lg hover:bg-slate-50 border border-slate-100">
+                        <div class="flex justify-between text-sm"><span class="font-bold text-slate-800"><i class="fa-solid fa-user text-slate-400 mr-1"></i>${esc(v.name)}</span><span class="text-slate-600 text-xs font-semibold">${v.cards} cards &middot; ${v.colors} colors</span></div>
+                        <div class="h-1.5 bg-slate-100 rounded mt-1.5"><div class="h-1.5 bg-blue-500 rounded" style="width:${Math.max(4, Math.round(v.cards / max * 100))}%"></div></div>
+                    </button>`).join("") : `<div class="text-sm text-slate-400 p-3">No entries yet.</div>`;
+            } catch (e) { alert(e.message); }
+            await loadGallery("db", false);
         }
         function filterByDesigner(name) {
             $("dbDesigner").value = name;
-            renderGallery("db");
+            loadGallery("db", false);
             $("dbHost").scrollIntoView({ behavior: "smooth", block: "start" });
         }
 
@@ -1084,7 +1114,7 @@
                 sheet.querySelectorAll(".s-head *, .s-text *, .s-photo *, .s-fit *").forEach(el => el.removeAttribute("class"));
                 area.appendChild(sheet);
 
-                // Data jyada ho to sirf niche ki tables chhoti hongi
+                // if there is a lot of data, only the lower tables are scaled down
                 const body = sheet.querySelector(".s-body");
                 const fit = sheet.querySelector(".s-fit");
                 let zoom = 1;
