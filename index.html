@@ -33,6 +33,19 @@
         .s-foot { display: flex; justify-content: space-between; border-top: 1px solid #000; padding-top: 2.5mm; font-size: 11px; font-weight: bold; }
 
 
+        /* ===== SEARCHABLE DROPDOWNS (type to filter) ===== */
+        .sx-wrap { position: relative; }
+        .sx-hidden { position: absolute !important; left: 0; bottom: 0; width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none !important; }
+        .sx-input { padding-right: 1.6rem !important; }
+        .sx-caret { position: absolute; right: .55rem; top: 50%; transform: translateY(-50%); pointer-events: none; color: #64748b; font-size: .7rem; }
+        .sx-panel { position: absolute; left: 0; top: calc(100% + 2px); z-index: 70; min-width: 100%; width: max-content; max-width: min(22rem, 88vw); max-height: 15rem; overflow-y: auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 10px 25px rgba(15,23,42,.18); }
+        .sx-item { padding: .5rem .75rem; font-size: .8rem; cursor: pointer; color: #0f172a; }
+        .sx-item.sx-active, .sx-item:hover { background: #dbeafe; }
+        .sx-item.sx-sel { font-weight: 700; }
+        .sx-item b { color: #1d4ed8; }
+        .sx-empty { padding: .6rem .75rem; font-size: .8rem; color: #94a3b8; }
+        @media (max-width: 639px) { .sx-item, .sx-empty { padding: .8rem .9rem; font-size: 1rem; } .sx-panel { max-height: 18rem; } }
+
         /* ===== MOBILE FRIENDLY ===== */
         html { -webkit-text-size-adjust: 100%; }
         @media (max-width: 639px) {
@@ -343,7 +356,7 @@
         // ==========================================
         // GOOGLE SHEETS WEB APP URL  (Apps Script deployment /exec URL)
         // ==========================================
-        const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbxg8n1HZluR10mahx_66MxEbH0ixT8kdFbrdDLLG92ug7KeBTaZGVoTddFT7r_jTfWE_A/exec";
+        const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbyjgeO1opUp9ssJs5k7fZU3FbOO7jV-fqLNuXcwqZ7-M5-ECEBc-0hktWS0IV-PVJAL/exec";
         const PAGE = 24;                     // number of cards loaded per page
 
         const $ = id => document.getElementById(id);
@@ -556,7 +569,7 @@
             $("usersTableBody").innerHTML = (users || []).map(u => `
                 <tr class="border-b border-slate-100">
                     <td class="p-3 font-semibold">${esc(u.user)}</td>
-                    <td class="p-3 font-mono text-xs">${esc(u.pass)}</td>
+                    <td class="p-3 font-mono text-xs">${u.hashed ? `<span class="text-amber-600 font-sans font-semibold">Old hashed password &mdash; click "Password" to set a new one</span>` : esc(u.pass)}</td>
                     <td class="p-3"><span class="bg-blue-50 text-blue-600 px-2 py-0.5 rounded text-xs font-bold">${esc(u.role)}</span></td>
                     <td class="p-3 text-right whitespace-nowrap">
                         <button onclick="changePassword(decodeURIComponent('${encodeURIComponent(u.user)}'))" class="text-amber-600 font-bold text-xs mr-3"><i class="fa-solid fa-key"></i> Password</button>
@@ -655,6 +668,91 @@
         // ------------------------------------------------------------
         //  FORM ROWS
         // ------------------------------------------------------------
+        // ------------------------------------------------------------
+        //  SEARCHABLE DROPDOWNS: type to filter; only items from the master lists can be chosen
+        //  (the original <select> stays in the page, so the rest of the code keeps working unchanged)
+        // ------------------------------------------------------------
+        const selectValueDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+        const sxEsc = t => String(t).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+        function enhanceSelect(sel) {
+            if (sel.dataset.sx) return;
+            sel.dataset.sx = "1";
+            const wrap = document.createElement("div"); wrap.className = "sx-wrap";
+            const input = document.createElement("input");
+            input.type = "text"; input.autocomplete = "off"; input.spellcheck = false;
+            input.setAttribute("autocapitalize", "none");
+            input.className = [...sel.classList].filter(c => !/^[cfpt]-[a-z]+$/.test(c)).join(" ") + " sx-input";   // same look, without the row-lookup classes
+            const caret = document.createElement("span"); caret.className = "sx-caret"; caret.innerHTML = "&#9662;";
+            const panel = document.createElement("div"); panel.className = "sx-panel hidden";
+            sel.parentNode.insertBefore(wrap, sel);
+            wrap.append(input, caret, panel, sel);
+            sel.classList.add("sx-hidden"); sel.tabIndex = -1;
+
+            let items = [], active = -1, typed = false;
+            const optsList = () => [...sel.options].filter(o => o.value !== "");
+            const sync = () => {
+                const o = sel.options[sel.selectedIndex];
+                input.value = o && o.value !== "" ? o.text : "";
+                const ph = [...sel.options].find(x => x.value === "");
+                input.placeholder = ph ? ph.text : "Type to search...";
+            };
+            sel._sxSync = sync;
+            Object.defineProperty(sel, "value", {                // programmatic .value = ... also updates the visible box
+                get() { return selectValueDesc.get.call(sel); },
+                set(v) { selectValueDesc.set.call(sel, v); sync(); },
+                configurable: true
+            });
+            const setActive = () => {
+                [...panel.children].forEach((el, i) => el.classList.toggle("sx-active", i === active));
+                const el = panel.children[active];
+                if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
+            };
+            const render = () => {
+                const q = typed ? input.value.trim().toLowerCase() : "";
+                let list = optsList();
+                if (q) {
+                    list = list.filter(o => o.text.toLowerCase().includes(q));
+                    list.sort((a, b) => b.text.toLowerCase().startsWith(q) - a.text.toLowerCase().startsWith(q));
+                }
+                items = list; active = list.length ? 0 : -1;
+                panel.innerHTML = list.length ? list.map((o, i) => {
+                    let t = sxEsc(o.text);
+                    if (q) { const at = o.text.toLowerCase().indexOf(q); if (at >= 0) t = sxEsc(o.text.slice(0, at)) + "<b>" + sxEsc(o.text.slice(at, at + q.length)) + "</b>" + sxEsc(o.text.slice(at + q.length)); }
+                    return `<div class="sx-item${o.value === sel.value ? " sx-sel" : ""}" data-i="${i}">${t}</div>`;
+                }).join("") : `<div class="sx-empty">No match in the master list</div>`;
+                setActive();
+            };
+            const open = () => { render(); panel.classList.remove("hidden"); };
+            const close = () => panel.classList.add("hidden");
+            const choose = o => { sel.value = o.value; sel.dispatchEvent(new Event("change", { bubbles: true })); typed = false; close(); sync(); };
+
+            input.addEventListener("focus", () => { typed = false; input.select(); open(); });
+            input.addEventListener("click", () => { if (panel.classList.contains("hidden")) { typed = false; open(); } });
+            input.addEventListener("input", () => { typed = true; open(); });
+            input.addEventListener("keydown", e => {
+                if (e.key === "ArrowDown") { e.preventDefault(); if (panel.classList.contains("hidden")) open(); else if (items.length) { active = (active + 1) % items.length; setActive(); } }
+                else if (e.key === "ArrowUp") { e.preventDefault(); if (items.length) { active = (active - 1 + items.length) % items.length; setActive(); } }
+                else if (e.key === "Enter") { if (!panel.classList.contains("hidden")) { e.preventDefault(); if (active >= 0) choose(items[active]); } }
+                else if (e.key === "Escape") { typed = false; close(); sync(); }
+            });
+            input.addEventListener("blur", () => {
+                const txt = input.value.trim().toLowerCase();
+                const exact = optsList().find(o => o.text.toLowerCase() === txt);
+                if (txt && exact) { if (exact.value !== sel.value) { sel.value = exact.value; sel.dispatchEvent(new Event("change", { bubbles: true })); } }
+                else if (!txt && [...sel.options].some(o => o.value === "") && sel.value !== "") { sel.value = ""; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+                typed = false; close(); sync();
+            });
+            panel.addEventListener("mousedown", e => {            // mousedown (not click) so the box does not lose focus first
+                e.preventDefault();
+                const el = e.target.closest(".sx-item");
+                if (el) choose(items[Number(el.dataset.i)]);
+            });
+            sync();
+        }
+        function enhanceSelects(root) { root.querySelectorAll("select").forEach(enhanceSelect); }
+        enhanceSelects($("entryForm"));
+        $("entryForm").addEventListener("reset", () => setTimeout(() => $("entryForm").querySelectorAll("select").forEach(s => s._sxSync && s._sxSync()), 0));
+
         const fld = (label, inner) => `<label class="block"><span class="sm:hidden block text-[10px] font-bold text-slate-500 uppercase mb-0.5">${label}</span>${inner}</label>`;
         const opts = (arr, first) => (first !== undefined ? `<option value="">${first}</option>` : "") + (arr || []).map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
         const colorNo = n => "Color " + String(n).padStart(2, "0");
@@ -683,6 +781,7 @@
                 + fld("Color", `<select class="c-name w-full bg-white border rounded p-1.5 text-xs">${opts(m.colors, "Select Color")}</select>`)
                 + rmBtn(".color-row");
             c.appendChild(div);
+            enhanceSelects(div);
         }
         function addFabricRow() {
             const m = getMasters(), div = document.createElement("div");
@@ -694,6 +793,7 @@
                 + fld("Rate", `<input type="number" step="any" inputmode="decimal" placeholder="Rate" class="f-rate w-full bg-white border rounded p-1.5 text-xs">`)
                 + rmBtn(".fabric-row");
             $("fabricRowsContainer").appendChild(div);
+            enhanceSelects(div);
         }
         function addProcessRow() {
             const m = getMasters(), div = document.createElement("div");
@@ -705,6 +805,7 @@
                 + fld("Rate", `<input type="number" step="any" inputmode="decimal" placeholder="Rate" class="p-rate w-full bg-white border rounded p-1.5 text-xs">`)
                 + rmBtn(".process-row");
             $("processRowsContainer").appendChild(div);
+            enhanceSelects(div);
         }
         function addTrimRow() {
             const m = getMasters(), div = document.createElement("div");
@@ -717,6 +818,7 @@
                 + fld("Rate", `<input type="number" step="any" inputmode="decimal" placeholder="Rate" class="t-rate w-full bg-white border rounded p-1.5 text-xs">`)
                 + rmBtn(".trim-row");
             $("trimRowsContainer").appendChild(div);
+            enhanceSelects(div);
         }
         function setSel(sel, val) {          // keep values that were later removed from the master visible
             val = val || "";
